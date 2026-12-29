@@ -1,0 +1,18 @@
+param([switch]$Test)
+$ErrorActionPreference='Stop'
+Set-Location $PSScriptRoot
+$proc=Get-Process -Id $PID
+$proc.PriorityClass='BelowNormal'
+$proc.ProcessorAffinity=[IntPtr]255
+$fx="$env:windir\Microsoft.NET\Framework64\v4.0.30319"
+New-Item bin -ItemType Directory -Force | Out-Null
+$opts=@('/nologo','/win32icon:picker.ico','/resource:Picker.xaml','/r:System.Web.Extensions.dll','/r:System.Xaml.dll',"/r:$fx\WPF\WindowsBase.dll","/r:$fx\WPF\PresentationCore.dll","/r:$fx\WPF\PresentationFramework.dll",'Library.cs','Picker.cs','Sync.cs')
+if($Test){
+    & "$fx\csc.exe" /target:exe /out:bin\Checks.exe /main:Checks @opts Checks.cs
+    if($LASTEXITCODE){throw 'Build failed'}
+    & .\bin\Checks.exe
+    if($LASTEXITCODE){throw 'Checks failed'}
+    return
+}
+& "$fx\csc.exe" /target:winexe /out:bin\WallpaperPicker.exe @opts
+if($LASTEXITCODE){throw 'Build failed'}

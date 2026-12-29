@@ -1,0 +1,117 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Media.Imaging;
+using System.Collections.Generic;
+partial class Picker {
+    public void Render(List<Photo> items,string currentKey){
+        photos=items;active=currentKey;
+        var panel=(System.Windows.Controls.DockPanel)win.Content;panel.Background=win.Background;
+        Draw();
+        panel.Measure(new Size(1068,716)); panel.Arrange(new Rect(0,0,1068,716)); panel.UpdateLayout();
+        var img=new RenderTargetBitmap(1068,716,96,96,System.Windows.Media.PixelFormats.Pbgra32);
+        img.Render(panel);
+        var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(img));
+        using(var f=File.Create("bin/gallery.png"))encoder.Save(f);
+        filter=1;Draw();
+        if(gallery.Children.Count!=items.Count(p=>p.Tone=="Light"))throw new Exception("filter");
+    }
+    public static void RenderPopup(){
+        int n=0;
+        foreach(var message in new[]{Report(3,3,0),Report(1,1,2)}){
+            var popup=new Popup();popup.Say(message);
+            var body=(FrameworkElement)popup.Content;popup.Content=null;
+            System.Windows.Documents.TextElement.SetFontFamily(body,popup.FontFamily);
+            body.Measure(new Size(340,1000));body.Arrange(new Rect(0,0,340,body.DesiredSize.Height));body.UpdateLayout();
+            var img=new RenderTargetBitmap(680,(int)body.ActualHeight*2,192,192,System.Windows.Media.PixelFormats.Pbgra32);img.Render(body);
+            var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(img));
+            using(var f=File.Create("bin/popup"+(++n)+".png"))encoder.Save(f);
+        }
+    }
+    public static string Wallpaper(){return Current();}
+}
+class Checks : Library {
+    static void Check(bool ok,string message){if(!ok)throw new Exception(message);Console.WriteLine("PASS "+message);}
+    [STAThread] static void Main(){
+        int calls=0;
+        Fetch=code=>{calls++;throw new System.Net.WebException("offline");};
+        Check(Source("wallhaven-7pzyko_3440x1440.png","")=="7pzyko","ultrawide");
+        Check(Source("test.jpg","HostUrl=https://w.wallhaven.cc/full/ab/wallhaven-abc123.jpg")=="abc123","source metadata");
+        Check(Source("test.jpg","HostUrl=https://wallhaven.cc.example.com/")==null,"unrelated file");
+        Data=Path.GetFullPath("bin/check-data");
+        Root=Path.GetFullPath("bin/check-library");
+        Downloads=Path.GetFullPath("bin/check-inbox");
+        // Leftovers from an earlier run could hide a broken import.
+        foreach(string dir in new[]{Data,Root,Downloads}){if(Directory.Exists(dir))Directory.Delete(dir,true);Directory.CreateDirectory(dir);}
+        File.WriteAllText(Path.Combine(Data,"abc123.subject"),"Night sky");
+        var testImage=BitmapSource.Create(2,1,96,96,System.Windows.Media.PixelFormats.Bgr32,null,new byte[]{10,10,10,0,20,20,20,0},8);
+        var png=new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(testImage));
+        using(var f=File.Create(Path.Combine(Downloads,"wallhaven-abc123_3440x1440.png")))png.Save(f);
+        File.Copy(Path.Combine(Downloads,"wallhaven-abc123_3440x1440.png"),Path.Combine(Downloads,"unrelated.png"),true);
+        var lib=new Library();
+        string current=Picker.Wallpaper();
+        var items=lib.Scan(new string[0],current);
+        Check(items.Count==1 && items[0].Title=="Night sky" && items[0].Tone=="Dark","automatic naming and tone");
+        Check(Directory.GetFiles(Root).Length==1,"only one file");
+        Console.WriteLine("Errors "+lib.Errors+" fallback "+lib.Fallback);
+        foreach(var p in items) Console.WriteLine(p.Tone+" "+p.Title);
+        Check(items.Count>0 && items.Count==lib.Scan(new string[0],current).Count,"repeat import");
+        Check(items.Select(p=>p.Key).Distinct().Count()==items.Count,"unique images");
+        var fresh=new Library();
+        Check(fresh.Scan(new string[0],current).Count==1 && fresh.Opened==0,"next launch rereads no full pictures");
+        File.WriteAllText(Path.Combine(Root,Guid.NewGuid()+".partial"),"x");
+
+        testImage=BitmapSource.Create(2,1,96,96,System.Windows.Media.PixelFormats.Bgr32,null,new byte[]{250,250,250,0,240,240,240,0},8);
+        png=new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(testImage));
+        using(var f=File.Create(Path.Combine(Downloads,"wallhaven-def456.png")))png.Save(f);
+        items=lib.Scan(new string[0],current);
+        Check(Directory.GetFiles(Root,"*.partial").Length==0,"stranded partial copy removed");
+        Check(items.Count==2 && lib.Fallback==1 && calls==1,"offline import gets a temporary name");
+        string temporary=Path.Combine(Root,"Light wallpaper [wh-def456].png");
+        Check(File.Exists(temporary) && !Rename(()=>""),"stays temporary while offline");
+        Check(calls==1,"offline pause prevents repeat requests");
+        Retry=DateTime.MinValue; Fetch=code=>"{\"data\":{}}";
+        Check(!Rename(()=>"") && File.Exists(temporary),"broken reply is harmless");
+        Retry=DateTime.MinValue; Fetch=code=>"{\"data\":{\"tags\":[{\"category\":\"Nature\",\"name\":\"snow\"}]}}";
+        Check(!Rename(()=>temporary) && File.Exists(temporary),"active wallpaper is not renamed");
+        Check(Rename(()=>"") && File.Exists(Path.Combine(Root,"Snow [wh-def456].png")),"real name applied once online");
+        items=lib.Scan(new string[0],current);
+        Check(items.Count==2 && lib.Fallback==0 && items.Any(p=>p.Title=="Snow"),"renamed picture shown once");
+        File.Delete(Path.Combine(Root,"Snow [wh-def456].png"));
+        Check(new Library().Scan(new string[0],current).Count==1,"deleted picture is not imported again");
+        items=lib.Scan(new string[0],current);
+        Recycle=File.Delete;
+        string original=Path.Combine(Downloads,"wallhaven-abc123_3440x1440.png"), kept=items[0].Path;
+        lib.Scan(new string[0],current);
+        byte[] good=File.ReadAllBytes(kept);
+        File.WriteAllText(kept,"damaged");
+        Check(lib.Tidy("")==0 && File.Exists(original),"download stays when the library copy is damaged");
+        File.WriteAllBytes(kept,good);
+        items=lib.Scan(new string[0],current);
+        Check(lib.Tidy(original)==0 && File.Exists(original),"download in use as wallpaper stays");
+        testImage=BitmapSource.Create(2,1,96,96,System.Windows.Media.PixelFormats.Bgr32,null,new byte[]{90,10,10,0,10,90,10,0},8);
+        png=new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(testImage));
+        string other=Path.Combine(Downloads,"family.png");
+        using(var f=File.Create(other))png.Save(f);
+        lib.Scan(new[]{other},current); lib.Scan(new string[0],current);
+        Check(lib.Tidy("")==1 && !File.Exists(original) && File.Exists(kept),"saved download is cleared");
+        Check(File.Exists(other),"other pictures in Downloads stay");
+        Check(File.Exists(Path.Combine(Downloads,"wallhaven-def456.png")),"download stays when its library copy was deleted");
+        items=lib.Scan(new string[0],current);
+        Check(items.Any(p=>p.Path==kept),"library keeps the picture afterwards");
+        var app=new Application();
+        new Picker().Render(items,lib.CurrentKey);
+        Check(lib.Added==0 && new Library().Added==0,"nothing counted as new on a repeat scan");
+        File.WriteAllBytes(Path.Combine(Downloads,"wallhaven-fed321.png"),new byte[0]);
+        testImage=BitmapSource.Create(2,1,96,96,System.Windows.Media.PixelFormats.Bgr32,null,new byte[]{0,0,90,0,0,0,80,0},8);
+        png=new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(testImage));
+        using(var f=File.Create(Path.Combine(Downloads,"wallhaven-aaa111.png")))png.Save(f);
+        lib.Scan(new string[0],current);
+        Check(lib.Added==1 && lib.Errors==1,"sync counts new and unreadable pictures");
+        Check(Picker.Report(1,1,0)[0]=="1 wallpaper added" && Picker.Report(3,3,0)[0]=="3 wallpapers added","sync message for new pictures");
+        Check(Picker.Report(0,0,0)[0]=="No new wallpapers" && Picker.Report(0,0,1)[0]=="Sync could not finish" && Picker.Report(2,2,1)[1].Contains("could not be read"),"sync message for none and failed");
+        Picker.RenderPopup();
+        Check(current==Picker.Wallpaper(),"unchanged background");
+    }
+}
