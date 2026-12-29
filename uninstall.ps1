@@ -13,5 +13,8 @@ foreach($place in 'Programs','DesktopDirectory'){
     $file=Join-Path ([Environment]::GetFolderPath($place)) 'Wallpaper Picker.lnk'
     if((Test-Path -LiteralPath $file) -and $shell.CreateShortcut($file).TargetPath -eq $exe){Remove-Item -LiteralPath $file}
 }
+$entry='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Wallpaper Picker'
+if(Test-Path $entry){Remove-Item $entry -Recurse}
+Set-Location $env:TEMP
 Start-Sleep 1
 if(Test-Path -LiteralPath $app){Remove-Item -LiteralPath $app -Recurse -Force}

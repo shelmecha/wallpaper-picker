@@ -1,7 +1,9 @@
 # Installs for the current account. No administrator rights needed.
 #   -Library      where pictures are kept (default: Pictures\Wallpapers). Remembered between installs.
 #   -DesktopMenu  adds two desktop right-click entries. Replaces "Display settings" in that menu.
-param([string]$Library,[switch]$DesktopMenu)
+#   -Ask          asks about the desktop menu, unless it is already set up.
+#   -Open         opens the app afterwards.
+param([string]$Library,[switch]$DesktopMenu,[switch]$Ask,[switch]$Open)
 $ErrorActionPreference='Stop'
 $bin=Join-Path $PSScriptRoot 'bin\WallpaperPicker.exe'
 $app=Join-Path $env:LOCALAPPDATA 'Programs\Wallpaper Picker'
@@ -15,6 +17,13 @@ if($Library){
     if(!(Test-Path -LiteralPath ([IO.Path]::GetPathRoot($Library)))){throw "The drive for $Library is not available."}
 }
 $slots='HKCU:\Software\Classes\DesktopBackground\Shell'
+$current=if(Test-Path "$slots\Display\command"){(Get-Item "$slots\Display\command").GetValue('')}
+if($current -eq "`"$exe`""){$DesktopMenu=$true}
+elseif($Ask -and !$DesktopMenu){
+    'Add "Change wallpaper" and "Sync new wallpaper downloads" to your desktop right-click menu?'
+    'They replace "Display settings" there. It stays in the Settings app, and uninstalling brings it back.'
+    $DesktopMenu=(Read-Host 'Type Y for yes, or press Enter to skip') -match '^\s*y'
+}
 if($DesktopMenu){
     foreach($name in 'Display','.SpotlightNextImage'){
         if(!(Test-Path "$slots\$name")){continue}
@@ -32,7 +41,7 @@ foreach($file in $start,$desktop){
 Get-Process WallpaperPicker -ErrorAction SilentlyContinue | Where-Object Path -in $exe,$bin | Stop-Process -Force
 New-Item $app -ItemType Directory -Force | Out-Null
 for($try=1;;$try++){
-    try{Copy-Item -LiteralPath $bin,(Join-Path $PSScriptRoot 'picker.ico') -Destination $app -Force;break}
+    try{Copy-Item -LiteralPath $bin,(Join-Path $PSScriptRoot 'picker.ico'),(Join-Path $PSScriptRoot 'uninstall.ps1') -Destination $app -Force;break}
     catch{if($try -ge 10){throw};Start-Sleep -Milliseconds 500}
 }
 
@@ -68,4 +77,16 @@ if($DesktopMenu){
     Set-MenuEntry 'Display' 'Change wallpaper' "`"$exe`"" @('SettingsUri')
     Set-MenuEntry '.SpotlightNextImage' 'Sync new wallpaper downloads' "`"$exe`" --sync" @('ExplorerCommandHandler','CommandStateSync')
 }
+# Lists the app in Settings > Apps, so it can be removed there.
+$entry='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Wallpaper Picker'
+New-Item $entry -Force | Out-Null
+Set-ItemProperty $entry DisplayName 'Wallpaper Picker'
+Set-ItemProperty $entry DisplayVersion (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+Set-ItemProperty $entry Publisher 'shelmecha'
+Set-ItemProperty $entry DisplayIcon $exe
+Set-ItemProperty $entry URLInfoAbout 'https://github.com/shelmecha/wallpaper-picker'
+Set-ItemProperty $entry UninstallString "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$app\uninstall.ps1`""
+Set-ItemProperty $entry NoModify 1 -Type DWord
+Set-ItemProperty $entry NoRepair 1 -Type DWord
 "Installed in $app"
+if($Open){Start-Process $exe}

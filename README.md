@@ -1,12 +1,32 @@
-# Wallpaper Picker
+<p align="center">
+  <img src="assets/banner.svg" alt="Wallpaper Picker: sort your wallpaper downloads and change your background in one click" width="100%">
+</p>
 
-[![Check](https://github.com/shelmecha/wallpaper-picker/actions/workflows/check.yml/badge.svg)](https://github.com/shelmecha/wallpaper-picker/actions/workflows/check.yml)
+<p align="center">
+  <b>Download wallpapers. It names them, sorts them and puts them one click away.</b><br>
+  made by <a href="https://github.com/shelmecha">shelmecha</a>
+</p>
 
-A small Windows 11 app that takes the [Wallhaven](https://wallhaven.cc) wallpapers you download, gives them readable names, sorts them into light and dark, and lets you change your background with one click.
+<p align="center">
+  <a href="https://github.com/shelmecha/wallpaper-picker/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/shelmecha/wallpaper-picker?style=for-the-badge&labelColor=26213f&color=7ee0b5&label=download"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-c7bcff?style=for-the-badge&labelColor=26213f"></a>
+  <img alt="Windows 11" src="https://img.shields.io/badge/windows-11-ffb3d1?style=for-the-badge&labelColor=26213f">
+  <a href="https://github.com/shelmecha/wallpaper-picker/actions/workflows/check.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/shelmecha/wallpaper-picker/check.yml?style=for-the-badge&labelColor=26213f&label=tests"></a>
+</p>
 
-![The gallery, with Light and Dark filters and the current wallpaper marked](docs/gallery.png)
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#use">Use</a> ·
+  <a href="#privacy">Privacy</a> ·
+  <a href="#uninstall">Uninstall</a>
+</p>
 
-*The pictures shown are generated samples.*
+![Right-click the desktop to sync three new downloads, open the picker, filter to dark wallpapers, and click one to change the background](assets/demo.gif)
+
+<p align="center"><sub>Demo with generated pictures. Menu icons can look different on your PC.</sub></p>
+
+Wallpaper Picker is a small Windows 11 app for people who download from [Wallhaven](https://wallhaven.cc) and then lose track of the files.
 
 ## What it does
 
@@ -20,21 +40,37 @@ It leaves other pictures in Downloads alone. Nothing runs in the background or a
 
 ## Install
 
-You need Windows 11. There is nothing else to download: the build uses the compiler that comes with Windows.
+**Quickest:** open Terminal from Start, paste this and press Enter.
 
-1. Download this repository (**Code > Download ZIP**) and extract it, or clone it.
-2. Open a terminal in that folder and run:
+```powershell
+irm https://github.com/shelmecha/wallpaper-picker/releases/latest/download/get.ps1 | iex
+```
+
+It downloads the latest version, asks whether you want the right-click entries, and opens the app.
+
+**Or download it:** get [**WallpaperPicker.zip**](https://github.com/shelmecha/wallpaper-picker/releases/latest/download/WallpaperPicker.zip), extract it and double-click **Install.cmd**. The app is not code-signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**. If Smart App Control is on, Windows may block it completely.
+
+It installs for your account only and does not need administrator rights. Run either one again to update.
+
+<details>
+<summary>Build it yourself</summary>
+
+There is nothing else to download: the build uses the compiler that comes with Windows. Clone this repository, open a terminal in the folder and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-3. Open **Wallpaper Picker** from Start.
-
-It installs for your account only and does not need administrator rights.
+</details>
 
 ### Options
+
+Pass these to `install.ps1`, from the extracted ZIP or your own build:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1 -Library "D:\Wallpapers" -DesktopMenu
+```
 
 | Option | What it does |
 |---|---|
@@ -45,6 +81,8 @@ It installs for your account only and does not need administrator rights.
 > `-DesktopMenu` replaces **Display settings** in that menu, and the Windows Spotlight "next picture" entry. Windows 11 only shows its own entries there, so the app borrows those two for your account. Display settings stays in the Settings app, and uninstalling brings both back. A Windows update could change how this works. If an entry disappears, run the installer again with `-DesktopMenu`.
 
 ## Use
+
+![The gallery, with Light and Dark filters and the current wallpaper marked](assets/gallery.png)
 
 - **Click a picture** to set it as your background.
 - **Shuffle** picks another from the current filter.
@@ -63,11 +101,7 @@ Names, thumbnails and settings are kept in `%LOCALAPPDATA%\Wallpaper Picker`. Th
 
 ## Uninstall
 
-```powershell
-powershell -ExecutionPolicy Bypass -File uninstall.ps1
-```
-
-Your pictures and settings are kept. Delete the folders yourself if you no longer want them.
+Open **Settings > Apps > Installed apps**, find **Wallpaper Picker** and choose **Uninstall**. Your pictures and settings are kept. Delete the folders yourself if you no longer want them.
 
 ## Development
 
@@ -75,7 +109,9 @@ Your pictures and settings are kept. Delete the folders yourself if you no longe
 powershell -ExecutionPolicy Bypass -File build.ps1 -Test
 ```
 
-The tests use their own folders under `bin` and never contact Wallhaven. The code is C# 5 and WPF on .NET Framework 4.x. `make-icon.ps1` redraws the icon.
+The tests use their own folders under `bin` and never contact Wallhaven. The code is C# 5 and WPF on .NET Framework 4.x. `make-icon.ps1` redraws the icon, and `package.ps1` makes the release files.
+
+To release, change the version in `Version.cs` and push a matching tag such as `v1.0.1`. GitHub tests, builds and publishes it.
 
 ## License
 

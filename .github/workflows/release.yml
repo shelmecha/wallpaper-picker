@@ -1,0 +1,28 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Test
+        shell: powershell
+        run: .\build.ps1 -Test
+      - name: Package
+        shell: powershell
+        run: |
+          .\package.ps1
+          $version='v'+(Get-Item bin\WallpaperPicker.exe).VersionInfo.ProductVersion
+          if($version -ne $env:GITHUB_REF_NAME){throw "Version.cs says $version but the tag is $env:GITHUB_REF_NAME"}
+      - name: Publish
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME dist/WallpaperPicker.zip dist/WallpaperPicker.zip.sha256 dist/get.ps1 --title "Wallpaper Picker $env:GITHUB_REF_NAME" --generate-notes --verify-tag
+          if($LASTEXITCODE){throw 'Release failed'}
