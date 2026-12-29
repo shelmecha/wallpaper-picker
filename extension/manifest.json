@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Wallpaper Picker for Wallhaven",
+  "short_name": "Wallpaper Picker",
+  "description": "Adds a button on Wallhaven that saves a wallpaper straight to the Wallpaper Picker app on your PC.",
+  "version": "1.0.0",
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
+  "content_scripts": [
+    { "matches": ["https://wallhaven.cc/*"], "js": ["content.js"], "css": ["content.css"] }
+  ]
+}

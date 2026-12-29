@@ -13,6 +13,13 @@ Confirm-That (!(Test-Path "$menu\Display")) 'right-click menu untouched by defau
 Confirm-That (Test-Path "$menu\.SpotlightNextImage\command") 'right-click entries added on request'
 Confirm-That ([IO.File]::ReadAllText("$env:LOCALAPPDATA\Wallpaper Picker\library.txt") -eq "C:\walls") 'library folder saved'
 Confirm-That ((Get-ItemProperty $entry).DisplayVersion -match '^\d+\.\d+\.\d+$') 'listed in Settings'
+foreach($arguments in ' ','--sync'){
+    $run=Start-Process "$app\WallpaperPicker.exe" $arguments -PassThru
+    for($i=0;$i -lt 40 -and !$run.MainWindowHandle -and !$run.HasExited;$i++){Start-Sleep -Milliseconds 250;$run.Refresh()}
+    Confirm-That (!$run.HasExited) "app stays open when started with '$arguments'"
+    Stop-Process $run -Force
+    Start-Sleep 1
+}
 cmd /c (Get-ItemProperty $entry).UninstallString
-Confirm-That (!(Test-Path $app) -and !(Test-Path "$menu\Display") -and !(Test-Path "$menu\.SpotlightNextImage") -and !(Test-Path $entry)) 'everything removed'
+Confirm-That (!(Test-Path $app) -and !(Test-Path "$menu\Display") -and !(Test-Path "$menu\.SpotlightNextImage") -and !(Test-Path $entry) -and !(Test-Path HKCU:\Software\Classes\wallpaperpicker)) 'everything removed'
 Confirm-That (Test-Path "$env:LOCALAPPDATA\Wallpaper Picker\library.txt") 'settings kept'

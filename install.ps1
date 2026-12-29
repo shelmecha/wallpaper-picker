@@ -77,6 +77,13 @@ if($DesktopMenu){
     Set-MenuEntry 'Display' 'Change wallpaper' "`"$exe`"" @('SettingsUri')
     Set-MenuEntry '.SpotlightNextImage' 'Sync new wallpaper downloads' "`"$exe`" --sync" @('ExplorerCommandHandler','CommandStateSync')
 }
+# Lets the browser extension hand a wallpaper to the app.
+$link='HKCU:\Software\Classes\wallpaperpicker'
+New-Item "$link\shell\open\command" -Force | Out-Null
+Set-ItemProperty $link '(default)' 'URL:Wallpaper Picker'
+Set-ItemProperty $link 'URL Protocol' ''
+Set-ItemProperty "$link\shell\open\command" '(default)' "`"$exe`" `"%1`""
+
 # Lists the app in Settings > Apps, so it can be removed there.
 $entry='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Wallpaper Picker'
 New-Item $entry -Force | Out-Null

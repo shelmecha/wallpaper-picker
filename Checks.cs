@@ -123,6 +123,11 @@ class Checks : Library {
         Root=folder; Directory.Delete(junction);
         items=lib.Scan(new string[0],current);
         var app=new Application();
+        foreach(string face in new[]{"Geist","Geist Mono"}){
+            System.Windows.Media.GlyphTypeface glyphs;
+            var type=new System.Windows.Media.Typeface(Picker.Font("./fonts/#"+face),FontStyles.Normal,FontWeights.Medium,FontStretches.Normal);
+            Check(type.TryGetGlyphTypeface(out glyphs) && glyphs.FamilyNames.Values.Any(n=>n.StartsWith(face)) && glyphs.Weight==FontWeights.Medium,face+" is built in");
+        }
         new Picker().Render(items,lib.CurrentKey);
         Check(lib.Added==0 && new Library().Added==0,"nothing counted as new on a repeat scan");
         File.WriteAllBytes(Path.Combine(Downloads,"wallhaven-fed321.png"),new byte[0]);
@@ -133,6 +138,30 @@ class Checks : Library {
         Check(lib.Added==1 && lib.Errors==1,"sync counts new and unreadable pictures");
         Check(Picker.Report(1,1,0)[0]=="1 wallpaper added" && Picker.Report(3,3,0)[0]=="3 wallpapers added","sync message for new pictures");
         Check(Picker.Report(0,0,0)[0]=="No new wallpapers" && Picker.Report(0,0,1)[0]=="Sync could not finish" && Picker.Report(2,2,1)[1].Contains("could not be read"),"sync message for none and failed");
+        Check(Requested("wallpaperpicker:save/YQQrwd")=="yqqrwd" && Requested("wallpaperpicker://save/yqqrwd/")=="yqqrwd","save link is understood");
+        foreach(string bad in new[]{"wallpaperpicker:save/../../x","wallpaperpicker:save/yqqrwd1","wallpaperpicker:save/yqqrwd\" --sync","wallpaperpicker:open/yqqrwd","https://wallhaven.cc/w/yqqrwd"})Check(Requested(bad)==null,"odd link is refused: "+bad);
+        foreach(string bad in new[]{"http://w.wallhaven.cc/full/yq/wallhaven-yqqrwd.png","https://w.wallhaven.cc.example.com/full/yq/wallhaven-yqqrwd.png","https://w.wallhaven.cc/full/yq/wallhaven-yqqrwd.exe","https://w.wallhaven.cc/full/yq/wallhaven-aaaaaa.png"})Check(!Trusted(bad,"yqqrwd"),"odd address is refused: "+bad);
+        testImage=BitmapSource.Create(2,1,96,96,System.Windows.Media.PixelFormats.Bgr32,null,new byte[]{0,200,0,0,0,220,0,0},8);
+        png=new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(testImage));
+        var memory=new MemoryStream();png.Save(memory);byte[] served=memory.ToArray();int gets=0;
+        Fetch=code=>"{\"data\":{\"path\":\"https://w.wallhaven.cc/full/yq/wallhaven-yqqrwd.png\",\"file_size\":"+served.Length+",\"tags\":[{\"category\":\"Nature\",\"name\":\"clouds\"}]}}";
+        Get=(address,file)=>{gets++;File.WriteAllBytes(file,new byte[]{1,2,3});};
+        bool added=false,failed=false;
+        try{new Library().Import("yqqrwd",current,out added);}catch(IOException){failed=true;}
+        Check(failed && !Directory.GetFiles(Root).Any(f=>f.Contains("yqqrwd")),"cut-off download is not kept");
+        Get=(address,file)=>{gets++;File.WriteAllBytes(file,served);};
+        Check(new Library().Import("yqqrwd",current,out added)=="Clouds" && added && File.Exists(Path.Combine(Root,"Clouds [wh-yqqrwd].png")),"saved from the browser with its real name");
+        Check(new Library().Import("yqqrwd",current,out added)=="Clouds" && !added && gets==2,"saving twice downloads once");
+        byte[] cropped=new byte[served.Length+1];served.CopyTo(cropped,0);File.WriteAllBytes(Path.Combine(Root,"Clouds [wh-yqqrwd].png"),cropped);
+        Check(new Library().Import("yqqrwd",current,out added)=="Clouds" && !added && gets==2,"a cropped copy already in the library is not saved twice");
+        File.Delete(Path.Combine(Root,"Clouds [wh-yqqrwd].png"));
+        new Library().Import("yqqrwd",current,out added);
+        Check(added,"a deleted picture can be saved again");
+        File.Move(Path.Combine(Root,"Clouds [wh-yqqrwd].png"),Path.Combine(Root,"My clouds.png"));
+        string stale=Path.Combine(Data,"incoming","stale");Directory.CreateDirectory(stale);Directory.SetCreationTimeUtc(stale,DateTime.UtcNow.AddDays(-2));
+        Check(new Library().Import("yqqrwd",current,out added)=="My clouds" && !added,"a renamed picture still counts as saved");
+        Check(!Directory.GetFiles(Root).Any(f=>f.Contains("yqqrwd")),"and is not copied again");
+        Check(Directory.GetDirectories(Path.Combine(Data,"incoming")).Length==0,"no temporary downloads left");
         Picker.RenderPopup();
         Check(current==Picker.Wallpaper(),"unchanged background");
     }
