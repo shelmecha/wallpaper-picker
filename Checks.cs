@@ -166,6 +166,18 @@ class Checks : Library {
         Check(new Library().Import("yqqrwd",current,out added)=="My clouds" && !added,"a renamed picture still counts as saved");
         Check(!Directory.GetFiles(Root).Any(f=>f.Contains("yqqrwd")),"and is not copied again");
         Check(Directory.GetDirectories(Path.Combine(Data,"incoming")).Length==0,"no temporary downloads left");
+        Check(CleanName("  Red temple [wh-zzz999] . ")=="Red temple" && BadName("Red temple")==null,"typed names are tidied");
+        foreach(string bad in new[]{"","a/b","a:b","what?","CON","nul.txt",new string('x',146)})Check(BadName(bad)!=null,"unusable name is refused: "+(bad.Length>20?"too long":bad));
+        new Library().Import("yqqrwd",current,out added);
+        string before=Path.Combine(Root,"My clouds.png"),tagged=Path.Combine(Root,"Clouds [wh-yqqrwd].png"),taken=Path.Combine(Root,"Taken [wh-yqqrwd].png");
+        File.Move(before,tagged);File.WriteAllText(taken,"another file");
+        string moved=Retitle(tagged,"Taken");
+        Check(Path.GetFileName(moved)=="Taken [wh-yqqrwd] (2).png" && File.ReadAllText(taken)=="another file" && Title(moved)=="Taken (2)","renaming never replaces another picture");
+        File.Delete(taken);
+        moved=Retitle(moved,"Red temple");moved=Retitle(moved,"red Temple");
+        Check(Directory.GetFiles(Root).Any(f=>Path.GetFileName(f)=="red Temple [wh-yqqrwd].png"),"renaming keeps the ID, and can change only capitals");
+        Check(new Library().Scan(new string[0],current).Any(p=>p.Title=="red Temple"),"new name shows in the gallery");
+        Check(new Library().Import("yqqrwd",current,out added)=="red Temple" && !added,"a picture renamed in the app still counts as saved");
         Picker.RenderPopup();
         Check(current==Picker.Wallpaper(),"unchanged background");
     }

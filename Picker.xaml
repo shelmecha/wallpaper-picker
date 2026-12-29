@@ -45,6 +45,25 @@
   </Style>
   <Geometry x:Key="Light">M8,12 A4,4 0 1 1 16,12 A4,4 0 1 1 8,12 M12,2 V4 M12,20 V22 M4.93,4.93 L6.34,6.34 M17.66,17.66 L19.07,19.07 M2,12 H4 M20,12 H22 M6.34,17.66 L4.93,19.07 M19.07,4.93 L17.66,6.34</Geometry>
   <Geometry x:Key="Dark">M12,3 A6,6 0 0 0 21,12 A9,9 0 1 1 12,3 Z</Geometry>
+  <Style x:Key="Menu" TargetType="ContextMenu">
+   <Setter Property="Foreground" Value="#F3F3F5"/><Setter Property="FontSize" Value="13"/><Setter Property="HasDropShadow" Value="False"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu">
+    <Border Background="#1A1B1F" BorderBrush="#33353C" BorderThickness="1" CornerRadius="10" Padding="4" MinWidth="136"><StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/></Border>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="MenuRow" TargetType="MenuItem">
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
+    <Border x:Name="bg" Background="Transparent" CornerRadius="6" Height="32" Padding="12,0"><ContentPresenter ContentSource="Header" VerticalAlignment="Center"/></Border>
+    <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="bg" Property="Background" Value="#2C2E35"/></Trigger></ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Name" TargetType="TextBox">
+   <Setter Property="Foreground" Value="#F3F3F5"/><Setter Property="CaretBrush" Value="#C7BCFF"/><Setter Property="SelectionBrush" Value="#C7BCFF"/><Setter Property="Height" Value="28"/><Setter Property="ContextMenu" Value="{x:Null}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
+    <Border Background="#1A1B1F" BorderBrush="#C7BCFF" BorderThickness="1" CornerRadius="6" Padding="5,0"><ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/></Border>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style TargetType="ScrollBar">
    <Setter Property="Width" Value="12"/><Setter Property="MinWidth" Value="12"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
