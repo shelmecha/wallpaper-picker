@@ -9,9 +9,9 @@ $entry='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Wallpaper Pick
 .\install.ps1
 Confirm-That (Test-Path "$app\WallpaperPicker.exe") 'app installed'
 Confirm-That (!(Test-Path "$menu\Display")) 'right-click menu untouched by default'
-.\install.ps1 -Library "$env:TEMP\walls" -DesktopMenu
+.\install.ps1 -Library "C:\walls" -DesktopMenu
 Confirm-That (Test-Path "$menu\.SpotlightNextImage\command") 'right-click entries added on request'
-Confirm-That ([IO.File]::ReadAllText("$env:LOCALAPPDATA\Wallpaper Picker\library.txt") -eq "$env:TEMP\walls") 'library folder saved'
+Confirm-That ([IO.File]::ReadAllText("$env:LOCALAPPDATA\Wallpaper Picker\library.txt") -eq "C:\walls") 'library folder saved'
 Confirm-That ((Get-ItemProperty $entry).DisplayVersion -match '^\d+\.\d+\.\d+$') 'listed in Settings'
 cmd /c (Get-ItemProperty $entry).UninstallString
 Confirm-That (!(Test-Path $app) -and !(Test-Path "$menu\Display") -and !(Test-Path "$menu\.SpotlightNextImage") -and !(Test-Path $entry)) 'everything removed'
