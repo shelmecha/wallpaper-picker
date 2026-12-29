@@ -138,6 +138,10 @@ class Checks : Library {
         Check(lib.Added==1 && lib.Errors==1,"sync counts new and unreadable pictures");
         Check(Picker.Report(1,1,0)[0]=="1 wallpaper added" && Picker.Report(3,3,0)[0]=="3 wallpapers added","sync message for new pictures");
         Check(Picker.Report(0,0,0)[0]=="No new wallpapers" && Picker.Report(0,0,1)[0]=="Sync could not finish" && Picker.Report(2,2,1)[1].Contains("could not be read"),"sync message for none and failed");
+        Check(Picker.Shaped("10","0") && Picker.Shaped("6","0") && Picker.Shaped("22","0") && !Picker.Shaped("2","0") && !Picker.Shaped("0","0") && !Picker.Shaped("0","1"),"only stretched, centered and tiled backgrounds are changed to Fill");
+        var both=new[]{new Size(1920,1080),new Size(3440,1440)};
+        Check(Picker.TooSmall(new Size(1920,1080),both).Contains("3440 × 1440") && Picker.TooSmall(new Size(3440,1440),both)==null && Picker.TooSmall(new Size(3000,2000),both)==null && Picker.TooSmall(new Size(1920,1080),both.Take(1))==null,"small pictures are pointed out for the right screen");
+        Console.WriteLine("Screens: "+String.Join(", ",Picker.Screens()));
         Check(Requested("wallpaperpicker:save/YQQrwd")=="yqqrwd" && Requested("wallpaperpicker://save/yqqrwd/")=="yqqrwd","save link is understood");
         foreach(string bad in new[]{"wallpaperpicker:save/../../x","wallpaperpicker:save/yqqrwd1","wallpaperpicker:save/yqqrwd\" --sync","wallpaperpicker:open/yqqrwd","https://wallhaven.cc/w/yqqrwd"})Check(Requested(bad)==null,"odd link is refused: "+bad);
         foreach(string bad in new[]{"http://w.wallhaven.cc/full/yq/wallhaven-yqqrwd.png","https://w.wallhaven.cc.example.com/full/yq/wallhaven-yqqrwd.png","https://w.wallhaven.cc/full/yq/wallhaven-yqqrwd.exe","https://w.wallhaven.cc/full/yq/wallhaven-aaaaaa.png"})Check(!Trusted(bad,"yqqrwd"),"odd address is refused: "+bad);

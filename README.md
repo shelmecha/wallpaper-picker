@@ -102,6 +102,7 @@ Pictures that need a Wallhaven login cannot be saved this way. Download those as
 ![The gallery: six wallpapers, All, Light and Dark filters, and a ring around the one in use](assets/gallery.png)
 
 - **Click a picture** to set it as your background.
+- **Any screen size** works. The picture is sized for each screen without being stretched. The app tells you when a picture is small for your biggest screen.
 - **Shuffle** picks another from the current filter.
 - **+** (Add images) brings in pictures from anywhere. The originals stay where they are, except Wallhaven pictures in Downloads, which are cleared as usual.
 - **Sync new wallpaper downloads** checks Downloads without opening the app, shows a short message, then exits.

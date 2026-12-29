@@ -139,10 +139,47 @@ partial class Picker : Library {
         return Apply(options[random.Next(options.Count)]);
     }
     bool Apply(Photo p){
+        if(File.Exists(p.Path)) FitScreens();
         if(!File.Exists(p.Path)||!SystemParametersInfo(20,0,new System.Text.StringBuilder(p.Path),3)){
             Say("Windows could not use this picture. Check that the file is available.",false);return false;
         }
-        active=p.Key;Draw();return true;
+        active=p.Key;Draw();
+        string soft=Soft(p.Path); if(soft!=null) Say(soft,false);
+        return true;
+    }
+    // Windows sizes the picture for each screen. Fill, Fit and Span keep its shape. The others can stretch it or leave gaps, so they become Fill.
+    public static bool Shaped(string style,string tile){return tile!="1" && (style=="10"||style=="6"||style=="22");}
+    static void FitScreens(){
+        try{
+            using(var desk=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop",true)){
+                if(Shaped(Convert.ToString(desk.GetValue("WallpaperStyle")),Convert.ToString(desk.GetValue("TileWallpaper")))) return;
+                desk.SetValue("WallpaperStyle","10"); desk.SetValue("TileWallpaper","0");
+            }
+        }catch(Exception){}
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern bool EnumDisplaySettingsW(string device,int mode,byte[] settings);
+    public static List<Size> Screens(){
+        var found=new List<Size>();
+        for(int i=1;i<=16;i++){
+            // A DEVMODEW: its own size is at byte 68, width at 172 and height at 176.
+            var mode=new byte[220]; mode[68]=220;
+            if(EnumDisplaySettingsW(@"\\.\DISPLAY"+i,-1,mode)) found.Add(new Size(BitConverter.ToInt32(mode,172),BitConverter.ToInt32(mode,176)));
+        }
+        return found.Where(s=>s.Width>0 && s.Height>0).ToList();
+    }
+    // Says so when a picture has to be enlarged enough to look soft.
+    public static string TooSmall(Size picture,IEnumerable<Size> screens){
+        var worst=screens.Where(s=>Math.Max(s.Width/picture.Width,s.Height/picture.Height)>1.25).OrderByDescending(s=>s.Width*s.Height).ToList();
+        return worst.Count==0?null:"This picture is small for your "+worst[0].Width+" × "+worst[0].Height+" screen, so it may look soft there.";
+    }
+    static string Soft(string path){
+        try{
+            using(var file=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite)){
+                var frame=System.Windows.Media.Imaging.BitmapDecoder.Create(file,System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation,System.Windows.Media.Imaging.BitmapCacheOption.None).Frames[0];
+                return TooSmall(new Size(frame.PixelWidth,frame.PixelHeight),Screens());
+            }
+        }catch(Exception){return null;}
     }
     // Messages float over the gallery and leave by themselves, unless something needs attention.
     void Say(string text,bool stay){
