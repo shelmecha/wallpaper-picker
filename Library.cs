@@ -62,7 +62,7 @@ class Library {
         return String.Join(" - ",words.Select(t=>Char.ToUpperInvariant(t[0])+t.Substring(1)));
     }
     public class Tag { public string category {get;set;} public string name {get;set;} }
-    public class Detail { public Tag[] tags {get;set;} }
+    public class Detail { public string path {get;set;} public long file_size {get;set;} public Tag[] tags {get;set;} }
     public class Response { public Detail data {get;set;} }
     // Tests replace Fetch so they never touch the network.
     public static Func<string,string> Fetch=Download;
@@ -74,6 +74,55 @@ class Library {
         req.UserAgent="WallpaperPicker/1.0"; req.AllowAutoRedirect=false;
         using(var res=req.GetResponse())
         using(var reader=new StreamReader(res.GetResponseStream())) return reader.ReadToEnd();
+    }
+    // Any website can offer a wallpaperpicker: link, so only a six-character Wallhaven ID is ever taken from it.
+    public static string Requested(string link) {
+        Match m=Regex.Match(link??"",@"^wallpaperpicker:(?://)?save/([a-z0-9]{6})/?$",RegexOptions.IgnoreCase);
+        return m.Success?m.Groups[1].Value.ToLowerInvariant():null;
+    }
+    public static bool Trusted(string address,string code) {
+        return Regex.IsMatch(address??"",@"^https://w\.wallhaven\.cc/full/[a-z0-9]{2}/wallhaven-"+code+@"\.(png|jpe?g)$");
+    }
+    // Tests replace Get so they never touch the network.
+    public static Action<string,string> Get=(address,file)=>{
+        var req=(HttpWebRequest)WebRequest.Create(address);
+        req.Timeout=15000; req.ReadWriteTimeout=30000; req.UserAgent="WallpaperPicker/1.0"; req.AllowAutoRedirect=false;
+        using(var res=(HttpWebResponse)req.GetResponse())
+        using(var from=res.GetResponseStream())
+        using(var to=File.Create(file)) {
+            if(res.StatusCode!=HttpStatusCode.OK) throw new IOException("Unexpected reply");
+            byte[] part=new byte[81920]; long total=0; int n;
+            while((n=from.Read(part,0,part.Length))>0) {
+                if((total+=n)>200000000) throw new IOException("Too large");
+                to.Write(part,0,n);
+            }
+        }
+    };
+    // Returns the picture's title, and whether it is new.
+    public string Import(string code,string current,out bool added) {
+        var info=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Response>(Fetch(code)).data;
+        if(!Trusted(info.path,code)) throw new IOException("Unexpected address");
+        // A cropped or resized copy of the same wallpaper counts too.
+        string found=Directory.GetFiles(Root).FirstOrDefault(f=>format.IsMatch(f) && f.Contains("[wh-"+code+"]")); added=false;
+        if(found==null) {
+            string incoming=Path.Combine(Data,"incoming"),folder=Path.Combine(incoming,Guid.NewGuid().ToString());
+            // A shutdown mid-download can strand one of these. Anything recent may still be in use.
+            if(Directory.Exists(incoming)) foreach(string left in Directory.GetDirectories(incoming))
+                try {if(DateTime.UtcNow-Directory.GetCreationTimeUtc(left)>TimeSpan.FromDays(1)) Directory.Delete(left,true);} catch(IOException) {} catch(UnauthorizedAccessException) {}
+            Directory.CreateDirectory(folder);
+            try {
+                string file=Path.Combine(folder,Path.GetFileName(info.path));
+                Get(info.path,file);
+                if(new FileInfo(file).Length!=info.file_size) throw new IOException("Incomplete download");
+                string key; using(var stream=File.OpenRead(file)) key=Hash(stream);
+                var before=new HashSet<string>(Directory.GetFiles(Root),StringComparer.OrdinalIgnoreCase);
+                // Matched by content, so a copy that was renamed or added by hand still counts.
+                var saved=Scan(new[]{file},current).FirstOrDefault(p=>p.Key==key);
+                if(saved!=null) {found=saved.Path; added=!before.Contains(found);}
+            } finally {try {Directory.Delete(folder,true);} catch(IOException) {} catch(UnauthorizedAccessException) {}}
+            if(found==null) throw new IOException("Not saved");
+        }
+        return Title(found);
     }
     static string Lookup(string code) {
         string cache=Path.Combine(Data,code+".subject");
@@ -220,7 +269,14 @@ class Library {
         return moved;
     }
     public string CurrentKey;
-    public List<Photo> Scan(string[] extra,string current) {
+    // A save from the browser and the open app can overlap. One at a time keeps them from touching each other's copies.
+    static System.Threading.Mutex turn=new System.Threading.Mutex(false,@"Local\WallpaperPickerLibrary");
+    static T Alone<T>(Func<T> work) {
+        try {turn.WaitOne();} catch(System.Threading.AbandonedMutexException) {}
+        try {return work();} finally {turn.ReleaseMutex();}
+    }
+    public List<Photo> Scan(string[] extra,string current) {return Alone(()=>ScanNow(extra,current));}
+    List<Photo> ScanNow(string[] extra,string current) {
         Errors=Fallback=Opened=Added=0;
         if(!loaded) LoadIndex();
         var used=new HashSet<string>(StringComparer.OrdinalIgnoreCase);

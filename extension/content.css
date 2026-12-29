@@ -1,0 +1,8 @@
+.wpp, .wpp:visited { color: #17142b !important; background: #c7bcff; text-decoration: none; cursor: pointer; }
+.wpp:hover { background: #dad3ff; }
+.wpp:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.wpp svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.wpp-main { display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 36px; margin: 10px 4px 14px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; line-height: 1; text-shadow: none; }
+.wpp-thumb { position: absolute; top: 8px; left: 8px; z-index: 150; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; opacity: 0; }
+.thumb:hover .wpp-thumb, .wpp-thumb:focus-visible, .wpp-thumb.wpp-sent { opacity: 1; }
+.wpp-sent, .wpp-sent:hover { background: #7ee0b5; }
