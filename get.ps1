@@ -14,7 +14,8 @@
         $expected=([IO.File]::ReadAllText("$zip.sha256") -split '\s')[0]
         $actual=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($zip))).Replace('-','')
         if($actual -ne $expected){throw 'The download is damaged. Please try again.'}
-        Expand-Archive $zip "$temp\files"
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip,"$temp\files")
         powershell -NoProfile -ExecutionPolicy Bypass -File "$temp\files\install.ps1" -Ask -Open
     }finally{Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue}
 }
