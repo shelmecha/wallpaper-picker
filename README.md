@@ -1,27 +1,84 @@
 # Wallpaper Picker
 
-Open it from Start, or right-click the desktop and choose **Change wallpaper**. Click a picture to use it. Click Light or Dark under a picture to fix a wrong label. Shuffle picks from the current filter. Closing the window, or pressing Escape, closes the app. Nothing runs in the background or at sign-in.
+[![Check](https://github.com/shelmecha/wallpaper-picker/actions/workflows/check.yml/badge.svg)](https://github.com/shelmecha/wallpaper-picker/actions/workflows/check.yml)
 
-## Where things live
+A small Windows 11 app that takes the [Wallhaven](https://wallhaven.cc) wallpapers you download, gives them readable names, sorts them into light and dark, and lets you change your background with one click.
 
-- Pictures: `G:\My Drive\Wallpapers`. Google Drive for desktop must mount My Drive at `G:`.
-- App: `%LOCALAPPDATA%\Programs\Wallpaper Picker`. The checkout can move once it is installed.
-- Import records, titles, thumbnails and label corrections: `%LOCALAPPDATA%\Wallpaper Picker`.
+![The gallery, with Light and Dark filters and the current wallpaper marked](docs/gallery.png)
 
-Downloads is checked when the app opens and watched while it stays open. To check it without opening the app, right-click the desktop and choose **Sync new wallpaper downloads**. A short message shows the result, then it exits. If the app is already open, it comes to the front and checks there. JPG, JPEG, PNG and BMP pictures from Wallhaven are recognized by filename or browser source information and copied to the library. Once the library copy is confirmed identical, the original goes to the Recycle Bin. Other pictures in Downloads are never moved, including ones you bring in with Add images. A deleted picture is not imported again unless you use Add images.
+*The pictures shown are generated samples.*
 
-The app sends only the public wallpaper ID to Wallhaven, to get descriptive words for the name. If Wallhaven cannot be reached, the picture gets a temporary name such as "Dark wallpaper". The real name is applied the next time the app can get it, except while that picture is the active wallpaper.
+## What it does
 
-## Build and install
+- Finds Wallhaven pictures in Downloads and copies them to your library.
+- Names them from their Wallhaven tags: `wallhaven-abc123.png` becomes `Night sky - Mountains [wh-abc123].png`.
+- Labels each one Light or Dark. Click the label to correct it.
+- Moves the original to the Recycle Bin, once the library copy is confirmed identical. Originals on network or removable drives stay, because those have no Recycle Bin.
+- Adds optional desktop right-click entries to change wallpaper or sync new downloads.
+
+It leaves other pictures in Downloads alone. Nothing runs in the background or at sign-in.
+
+## Install
+
+You need Windows 11. There is nothing else to download: the build uses the compiler that comes with Windows.
+
+1. Download this repository (**Code > Download ZIP**) and extract it, or clone it.
+2. Open a terminal in that folder and run:
 
 ```powershell
-pwsh -NoProfile -File build.ps1 -Test
-pwsh -NoProfile -File build.ps1
-pwsh -NoProfile -File install.ps1
+powershell -ExecutionPolicy Bypass -File build.ps1
+powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-This needs the Windows .NET Framework 4.x compiler. Installing closes a running copy.
+3. Open **Wallpaper Picker** from Start.
 
-**Change wallpaper** sits beside Personalize because it takes over the Display settings entry for your account. Windows 11 does not accept new entries in that section. Display settings is still in the Settings app, and `uninstall.ps1` puts its entry back. A Windows update could change how this slot behaves. **Sync new wallpaper downloads** reuses the slot of Windows Spotlight's next picture entry in the same way. If an entry disappears or opens Display settings, run `install.ps1` again.
+It installs for your account only and does not need administrator rights.
 
-Run `make-icon.ps1` to redraw the icon. `uninstall.ps1` keeps your pictures and records.
+### Options
+
+| Option | What it does |
+|---|---|
+| `-Library "D:\Wallpapers"` | Keeps pictures in that folder instead of `Pictures\Wallpapers`. A synced folder such as Google Drive works too. Existing pictures are not moved. |
+| `-DesktopMenu` | Adds **Change wallpaper** and **Sync new wallpaper downloads** to the desktop right-click menu. |
+
+> [!IMPORTANT]
+> `-DesktopMenu` replaces **Display settings** in that menu, and the Windows Spotlight "next picture" entry. Windows 11 only shows its own entries there, so the app borrows those two for your account. Display settings stays in the Settings app, and uninstalling brings both back. A Windows update could change how this works. If an entry disappears, run the installer again with `-DesktopMenu`.
+
+## Use
+
+- **Click a picture** to set it as your background.
+- **Shuffle** picks another from the current filter.
+- **Add images** brings in pictures from anywhere. The originals stay where they are, except Wallhaven pictures in Downloads, which are cleared as usual.
+- **Sync new wallpaper downloads** checks Downloads without opening the app, shows a short message, then exits.
+
+Downloads is checked when the app opens and watched while it stays open. A picture you deleted from the library is not imported again unless you use **Add images**.
+
+If Wallhaven cannot be reached, a picture gets a temporary name such as "Dark wallpaper". It gets its real name later, once it is not the active wallpaper. Pictures without a public Wallhaven page or useful tags keep the temporary name.
+
+## Privacy
+
+The app has no account, telemetry or ads. Its only network request goes to the Wallhaven API, with the public ID of a wallpaper, to look up tags for its name.
+
+Names, thumbnails and settings are kept in `%LOCALAPPDATA%\Wallpaper Picker`. The app itself is in `%LOCALAPPDATA%\Programs\Wallpaper Picker`.
+
+## Uninstall
+
+```powershell
+powershell -ExecutionPolicy Bypass -File uninstall.ps1
+```
+
+Your pictures and settings are kept. Delete the folders yourself if you no longer want them.
+
+## Development
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1 -Test
+```
+
+The tests use their own folders under `bin` and never contact Wallhaven. The code is C# 5 and WPF on .NET Framework 4.x. `make-icon.ps1` redraws the icon.
+
+## License
+
+[MIT](LICENSE). The license covers this code, not the wallpapers you download, which belong to their artists.
+
+This is an unofficial project and is not affiliated with Wallhaven.

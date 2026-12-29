@@ -16,9 +16,21 @@ class Photo {
 }
 class Library {
     public static string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-    public static string Drive = @"G:\My Drive";
-    public static string Root = Path.Combine(Drive, "Wallpapers");
     public static string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Wallpaper Picker");
+    // library.txt is written by install.ps1 -Library. Without it, pictures go to Pictures\Wallpapers.
+    public static string Folder() {
+        try {
+            string saved=File.ReadAllText(Path.Combine(Data,"library.txt")).Trim();
+            if(Path.IsPathRooted(saved)) {
+                saved=Path.GetFullPath(saved).TrimEnd('\\');
+                if(Path.GetDirectoryName(saved)!=null) return saved;
+            }
+        } catch(Exception) {}
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),"Wallpapers");
+    }
+    public static string Root = Folder();
+    // A missing parent means a cloud or removable drive is not connected yet, so never create the path blindly.
+    public static bool Ready() {return Directory.Exists(Path.GetDirectoryName(Root));}
     public static string Downloads = (string)Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders","{374DE290-123F-4565-9164-39C4925E467B}",null) ?? Path.Combine(Home,"Downloads");
     static Regex format = new Regex(@"\.(png|jpe?g|bmp)$",RegexOptions.IgnoreCase);
     static Regex name = new Regex(@"^wallhaven-([a-z0-9]{6})(?=[^a-z0-9]|$)",RegexOptions.IgnoreCase);
@@ -131,7 +143,7 @@ class Library {
     static string Index {get{return Path.Combine(Data,"index.txt");}}
     static string Thumb(string key) {return Path.Combine(Data,"thumbs",key+".jpg");}
     Dictionary<string,string> tones=new Dictionary<string,string>();
-    // The index and thumbnails let a launch skip rereading every full picture from Google Drive.
+    // The index and thumbnails let a launch skip rereading every full picture, which is slow on a cloud drive.
     void LoadIndex() {
         loaded=true;
         try {
@@ -169,10 +181,24 @@ class Library {
     static extern int SHFileOperation(ref FileOperation operation);
     // Tests replace Recycle so they never fill the real Recycle Bin.
     public static Action<string> Recycle=file=>{
-        // 3 = delete. Flags: undo through the Recycle Bin, silent, no confirmation, no error window, warn before a permanent delete.
-        var op=new FileOperation{Action=3,From=file+"\0",Flags=0x40|0x4|0x10|0x400|0x4000};
+        // Network and removable drives have no Recycle Bin, so originals there stay put.
+        string drive=Path.GetPathRoot(file);
+        if(drive.StartsWith(@"\\") || new DriveInfo(drive).DriveType!=DriveType.Fixed) return;
+        // 3 = delete. Flags: undo through the Recycle Bin, silent, no error window, ask before a permanent delete.
+        // Adding "no confirmation" (0x10) would also silence that last question.
+        var op=new FileOperation{Action=3,From=file+"\0",Flags=0x40|0x4|0x400|0x4000};
         SHFileOperation(ref op);
     };
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct FileIdentity {public uint Attributes; public long Created, Accessed, Written; public uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;}
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",SetLastError=true)]
+    static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file,out FileIdentity identity);
+    // Two paths can lead to one file, for example through a junction. Unknown counts as the same, to be safe.
+    static bool MaybeSame(FileStream a,FileStream b) {
+        FileIdentity x,y;
+        if(!GetFileInformationByHandle(a.SafeFileHandle,out x) || !GetFileInformationByHandle(b.SafeFileHandle,out y)) return true;
+        return x.Volume==y.Volume && x.IndexHigh==y.IndexHigh && x.IndexLow==y.IndexLow;
+    }
     // Clears a Wallhaven download only after rereading both files and finding the library copy identical.
     public int Tidy(string current) {
         int moved=0;
@@ -185,8 +211,8 @@ class Library {
                 // Pictures from elsewhere can be in the library through Add images. Those downloads stay.
                 if(Source(file,name.IsMatch(fi.Name)?"":Zone(file))==null || String.Equals(file,current,StringComparison.OrdinalIgnoreCase)) continue;
                 if(!copy.Path.StartsWith(Root+"\\",StringComparison.OrdinalIgnoreCase)) continue;
-                using(var a=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read)) if(Hash(a)!=key) continue;
-                using(var b=File.OpenRead(copy.Path)) if(Hash(b)!=key) continue;
+                using(var a=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read))
+                using(var b=File.OpenRead(copy.Path)) if(MaybeSame(a,b) || Hash(a)!=key || Hash(b)!=key) continue;
                 Recycle(file);
                 if(!File.Exists(file)) moved++;
             } catch(IOException) {} catch(UnauthorizedAccessException) {}

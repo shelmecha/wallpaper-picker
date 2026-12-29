@@ -66,10 +66,10 @@ partial class Picker : Library {
     void Scan(){
         if(busy){again=true;return;}
         try{
-            if(!Directory.Exists(Drive))throw new IOException();
+            if(!Ready())throw new IOException();
             Directory.CreateDirectory(Root);
         }catch(Exception){
-            status.Text="Waiting for Google Drive  ·  "+Root;
+            status.Text="Waiting for the library folder  ·  "+Root;
             timer.Interval=TimeSpan.FromSeconds(20);timer.Start();return;
         }
         timer.Interval=TimeSpan.FromSeconds(3);
@@ -80,7 +80,7 @@ partial class Picker : Library {
             library.CurrentKey=null;
             List<Photo> list;
             try {list=library.Scan(extra,current);}
-            catch(Exception){win.Dispatcher.BeginInvoke(new Action(()=>{busy=false;pending.InsertRange(0,extra);status.Text="Could not read Google Drive. Retrying…";timer.Start();}));return;}
+            catch(Exception){win.Dispatcher.BeginInvoke(new Action(()=>{busy=false;pending.InsertRange(0,extra);status.Text="Could not read the library folder. Retrying…";timer.Start();}));return;}
             win.Dispatcher.BeginInvoke(new Action(()=>{
                 photos=list;
                 var path=Current();
@@ -146,9 +146,9 @@ partial class Picker : Library {
         Directory.CreateDirectory(Data);
         ServicePointManagerSetup();
         bool owner;
-        signal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\ShelviWallpaperPicker",out owner);
+        signal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\WallpaperPicker",out owner);
         bool sync=args.Contains("--sync"),first;
-        syncSignal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\ShelviWallpaperPickerSync",out first);
+        syncSignal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\WallpaperPickerSync",out first);
         if(!owner){AllowSetForegroundWindow(-1);(sync?syncSignal:signal).Set();return;}
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         if(sync && !Sync()) return;

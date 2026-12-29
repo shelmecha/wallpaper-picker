@@ -42,6 +42,18 @@ class Checks : Library {
         Data=Path.GetFullPath("bin/check-data");
         Root=Path.GetFullPath("bin/check-library");
         Downloads=Path.GetFullPath("bin/check-inbox");
+        Data=Path.GetFullPath("bin/check-settings");
+        if(Directory.Exists(Data))Directory.Delete(Data,true);
+        string standard=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),"Wallpapers");
+        Check(Folder()==standard,"library defaults to Pictures");
+        Directory.CreateDirectory(Data);
+        File.WriteAllText(Path.Combine(Data,"library.txt"),"D:\\My Walls\\\r\n");
+        Check(Folder()=="D:\\My Walls","chosen library folder is used");
+        foreach(string bad in new[]{"D:\\","walls","<>|"}){File.WriteAllText(Path.Combine(Data,"library.txt"),bad);Check(Folder()==standard,"unusable library setting is ignored: "+bad);}
+        Data=Path.GetFullPath("bin/check-data");
+        Root=Path.GetFullPath("bin/absent/walls");
+        Check(!Ready(),"disconnected library is noticed");
+        Root=Path.GetFullPath("bin/check-library");
         // Leftovers from an earlier run could hide a broken import.
         foreach(string dir in new[]{Data,Root,Downloads}){if(Directory.Exists(dir))Directory.Delete(dir,true);Directory.CreateDirectory(dir);}
         File.WriteAllText(Path.Combine(Data,"abc123.subject"),"Night sky");
@@ -100,6 +112,16 @@ class Checks : Library {
         Check(File.Exists(Path.Combine(Downloads,"wallhaven-def456.png")),"download stays when its library copy was deleted");
         items=lib.Scan(new string[0],current);
         Check(items.Any(p=>p.Path==kept),"library keeps the picture afterwards");
+        string junction=Path.GetFullPath("bin/check-junction"), folder=Root;
+        if(Directory.Exists(junction))Directory.Delete(junction);
+        using(var link=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe","/c mklink /J \""+junction+"\" \""+Downloads+"\""){UseShellExecute=false,CreateNoWindow=true}))link.WaitForExit();
+        Check(Directory.Exists(junction),"junction made for the next check");
+        string only=Path.Combine(Downloads,"wallhaven-def456.png");
+        Root=junction;
+        var twin=new Library(); twin.Scan(new string[0],"");
+        Check(twin.Tidy("")==0 && File.Exists(only),"library that is really Downloads loses nothing");
+        Root=folder; Directory.Delete(junction);
+        items=lib.Scan(new string[0],current);
         var app=new Application();
         new Picker().Render(items,lib.CurrentKey);
         Check(lib.Added==0 && new Library().Added==0,"nothing counted as new on a repeat scan");

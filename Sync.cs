@@ -35,14 +35,14 @@ partial class Picker {
     }
     static string[] SyncOnce() {
         try {
-            if(!Directory.Exists(Drive)) return new[]{"Google Drive isn't ready","Open Google Drive, then sync again."};
+            if(!Ready()) return new[]{"Library folder isn't available","Check that "+Path.GetPathRoot(Root)+" is connected, then sync again."};
             Directory.CreateDirectory(Root);
             var library=new Library(); string current=Current();
             library.Scan(new string[0],current);
             int moved=library.Tidy(current);
             try {Rename(Current);} catch(Exception) {}
             return Report(library.Added,moved,library.Errors);
-        } catch(Exception) {return new[]{"Sync could not finish","Check that Google Drive is running, then sync again."};}
+        } catch(Exception) {return new[]{"Sync could not finish","Check that your library folder opens, then sync again."};}
     }
     // Returns true when the full app was asked for while the message was showing.
     static bool Sync() {
