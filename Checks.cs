@@ -138,6 +138,10 @@ class Checks : Library {
         Check(lib.Added==1 && lib.Errors==1,"sync counts new and unreadable pictures");
         Check(Picker.Report(1,1,0)[0]=="1 wallpaper added" && Picker.Report(3,3,0)[0]=="3 wallpapers added","sync message for new pictures");
         Check(Picker.Report(0,0,0)[0]=="No new wallpapers" && Picker.Report(0,0,1)[0]=="Sync could not finish" && Picker.Report(2,2,1)[1].Contains("could not be read"),"sync message for none and failed");
+        Check(Picker.Shaped("10","0") && Picker.Shaped("6","0") && Picker.Shaped("22","0") && !Picker.Shaped("2","0") && !Picker.Shaped("0","0") && !Picker.Shaped("0","1"),"only stretched, centered and tiled backgrounds are changed to Fill");
+        var both=new[]{new Size(1920,1080),new Size(3440,1440)};
+        Check(Picker.TooSmall(new Size(1920,1080),both).Contains("3440 × 1440") && Picker.TooSmall(new Size(3440,1440),both)==null && Picker.TooSmall(new Size(3000,2000),both)==null && Picker.TooSmall(new Size(1920,1080),both.Take(1))==null,"small pictures are pointed out for the right screen");
+        Console.WriteLine("Screens: "+String.Join(", ",Picker.Screens()));
         Check(Requested("wallpaperpicker:save/YQQrwd")=="yqqrwd" && Requested("wallpaperpicker://save/yqqrwd/")=="yqqrwd","save link is understood");
         foreach(string bad in new[]{"wallpaperpicker:save/../../x","wallpaperpicker:save/yqqrwd1","wallpaperpicker:save/yqqrwd\" --sync","wallpaperpicker:open/yqqrwd","https://wallhaven.cc/w/yqqrwd"})Check(Requested(bad)==null,"odd link is refused: "+bad);
         foreach(string bad in new[]{"http://w.wallhaven.cc/full/yq/wallhaven-yqqrwd.png","https://w.wallhaven.cc.example.com/full/yq/wallhaven-yqqrwd.png","https://w.wallhaven.cc/full/yq/wallhaven-yqqrwd.exe","https://w.wallhaven.cc/full/yq/wallhaven-aaaaaa.png"})Check(!Trusted(bad,"yqqrwd"),"odd address is refused: "+bad);
@@ -162,6 +166,18 @@ class Checks : Library {
         Check(new Library().Import("yqqrwd",current,out added)=="My clouds" && !added,"a renamed picture still counts as saved");
         Check(!Directory.GetFiles(Root).Any(f=>f.Contains("yqqrwd")),"and is not copied again");
         Check(Directory.GetDirectories(Path.Combine(Data,"incoming")).Length==0,"no temporary downloads left");
+        Check(CleanName("  Red temple [wh-zzz999] . ")=="Red temple" && BadName("Red temple")==null,"typed names are tidied");
+        foreach(string bad in new[]{"","a/b","a:b","what?","CON","nul.txt",new string('x',146)})Check(BadName(bad)!=null,"unusable name is refused: "+(bad.Length>20?"too long":bad));
+        new Library().Import("yqqrwd",current,out added);
+        string before=Path.Combine(Root,"My clouds.png"),tagged=Path.Combine(Root,"Clouds [wh-yqqrwd].png"),taken=Path.Combine(Root,"Taken [wh-yqqrwd].png");
+        File.Move(before,tagged);File.WriteAllText(taken,"another file");
+        string moved=Retitle(tagged,"Taken");
+        Check(Path.GetFileName(moved)=="Taken [wh-yqqrwd] (2).png" && File.ReadAllText(taken)=="another file" && Title(moved)=="Taken (2)","renaming never replaces another picture");
+        File.Delete(taken);
+        moved=Retitle(moved,"Red temple");moved=Retitle(moved,"red Temple");
+        Check(Directory.GetFiles(Root).Any(f=>Path.GetFileName(f)=="red Temple [wh-yqqrwd].png"),"renaming keeps the ID, and can change only capitals");
+        Check(new Library().Scan(new string[0],current).Any(p=>p.Title=="red Temple"),"new name shows in the gallery");
+        Check(new Library().Import("yqqrwd",current,out added)=="red Temple" && !added,"a picture renamed in the app still counts as saved");
         Picker.RenderPopup();
         Check(current==Picker.Wallpaper(),"unchanged background");
     }

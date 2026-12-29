@@ -164,6 +164,23 @@ class Library {
         }
         return any;
     }
+    // Says why a typed name cannot be used, or returns null when it can.
+    public static string BadName(string title) {
+        if(title=="") return "Type a name first.";
+        if(title.IndexOfAny(Path.GetInvalidFileNameChars())>=0) return "A name can't use \\ / : * ? \" < > |";
+        if(title.Length>145) return "That name is too long.";
+        if(Regex.IsMatch(title,@"^(con|prn|aux|nul|com\d|lpt\d)\s*(\.|$)",RegexOptions.IgnoreCase)) return "Windows keeps that name for itself. Try another.";
+        return null;
+    }
+    // Windows drops spaces and dots at the end of a name. The ID part is ours to add.
+    public static string CleanName(string typed) {return Regex.Replace(typed,@"\s*\[wh-[^\]]*\]","").Trim().TrimEnd('.',' ');}
+    // Keeps the Wallhaven ID in the file name, so the browser button still knows this picture is saved.
+    public static string Retitle(string file,string title) {
+        string target=Path.Combine(Path.GetDirectoryName(file),title+Regex.Match(Path.GetFileName(file),@" \[wh-[^\]]+\]").Value+Path.GetExtension(file));
+        if(!String.Equals(target,file,StringComparison.OrdinalIgnoreCase)) target=Free(Path.GetFileNameWithoutExtension(target),Path.GetExtension(file));
+        File.Move(file,target);
+        return target;
+    }
     public static string Hash(Stream stream) {
         using(var sha=SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","");
     }
@@ -223,7 +240,7 @@ class Library {
             using(var f=File.OpenRead(Thumb(key))) return new Photo{Key=key,Path=file,Title=Title(file),Preview=Preview(f),Tone=tone};
         } catch(Exception) {return null;}
     }
-    static string Title(string file) {return Regex.Replace(Path.GetFileNameWithoutExtension(file),@" \[wh-[^\]]+\]","");}
+    public static string Title(string file) {return Regex.Replace(Path.GetFileNameWithoutExtension(file),@" \[wh-[^\]]+\]","");}
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential,CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
     struct FileOperation {public IntPtr Window; public uint Action; public string From, To; public ushort Flags; public bool Aborted; public IntPtr Names; public string Title;}
     [System.Runtime.InteropServices.DllImport("shell32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
@@ -233,10 +250,14 @@ class Library {
         // Network and removable drives have no Recycle Bin, so originals there stay put.
         string drive=Path.GetPathRoot(file);
         if(drive.StartsWith(@"\\") || new DriveInfo(drive).DriveType!=DriveType.Fixed) return;
+        Discard(file,IntPtr.Zero);
+    };
+    // Deletes through Windows, so it can be undone where there is a Recycle Bin. True when the person said no to a permanent delete.
+    public static Func<string,IntPtr,bool> Discard=(file,window)=>{
         // 3 = delete. Flags: undo through the Recycle Bin, silent, no error window, ask before a permanent delete.
         // Adding "no confirmation" (0x10) would also silence that last question.
-        var op=new FileOperation{Action=3,From=file+"\0",Flags=0x40|0x4|0x400|0x4000};
-        SHFileOperation(ref op);
+        var op=new FileOperation{Window=window,Action=3,From=file+"\0",Flags=0x40|0x4|0x400|0x4000};
+        SHFileOperation(ref op); return op.Aborted;
     };
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     struct FileIdentity {public uint Attributes; public long Created, Accessed, Written; public uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;}

@@ -51,7 +51,7 @@ partial class Picker : Library {
         };
         Find<Button>("Shuffle").Click+=delegate{Shuffle();};
         gallery.SizeChanged+=(s,e)=>{if(e.WidthChanged) Resize();};
-        win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape)win.Close();};
+        win.PreviewKeyDown+=(s,e)=>{if(e.Key!=System.Windows.Input.Key.Escape||editing)return;if(open!=null)open.IsOpen=false;else win.Close();};
         using(var icon=typeof(Picker).Assembly.GetManifestResourceStream("picker.ico"))
             Find<Image>("Mark").Source=System.Windows.Media.Imaging.BitmapDecoder.Create(icon,System.Windows.Media.Imaging.BitmapCreateOptions.None,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames.First(x=>x.PixelWidth==64);
         big=Find<Button>("Big");
@@ -139,10 +139,47 @@ partial class Picker : Library {
         return Apply(options[random.Next(options.Count)]);
     }
     bool Apply(Photo p){
+        if(File.Exists(p.Path)) FitScreens();
         if(!File.Exists(p.Path)||!SystemParametersInfo(20,0,new System.Text.StringBuilder(p.Path),3)){
             Say("Windows could not use this picture. Check that the file is available.",false);return false;
         }
-        active=p.Key;Draw();return true;
+        active=p.Key;Draw();
+        string soft=Soft(p.Path); if(soft!=null) Say(soft,false);
+        return true;
+    }
+    // Windows sizes the picture for each screen. Fill, Fit and Span keep its shape. The others can stretch it or leave gaps, so they become Fill.
+    public static bool Shaped(string style,string tile){return tile!="1" && (style=="10"||style=="6"||style=="22");}
+    static void FitScreens(){
+        try{
+            using(var desk=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop",true)){
+                if(Shaped(Convert.ToString(desk.GetValue("WallpaperStyle")),Convert.ToString(desk.GetValue("TileWallpaper")))) return;
+                desk.SetValue("WallpaperStyle","10"); desk.SetValue("TileWallpaper","0");
+            }
+        }catch(Exception){}
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern bool EnumDisplaySettingsW(string device,int mode,byte[] settings);
+    public static List<Size> Screens(){
+        var found=new List<Size>();
+        for(int i=1;i<=16;i++){
+            // A DEVMODEW: its own size is at byte 68, width at 172 and height at 176.
+            var mode=new byte[220]; mode[68]=220;
+            if(EnumDisplaySettingsW(@"\\.\DISPLAY"+i,-1,mode)) found.Add(new Size(BitConverter.ToInt32(mode,172),BitConverter.ToInt32(mode,176)));
+        }
+        return found.Where(s=>s.Width>0 && s.Height>0).ToList();
+    }
+    // Says so when a picture has to be enlarged enough to look soft.
+    public static string TooSmall(Size picture,IEnumerable<Size> screens){
+        var worst=screens.Where(s=>Math.Max(s.Width/picture.Width,s.Height/picture.Height)>1.25).OrderByDescending(s=>s.Width*s.Height).ToList();
+        return worst.Count==0?null:"This picture is small for your "+worst[0].Width+" × "+worst[0].Height+" screen, so it may look soft there.";
+    }
+    static string Soft(string path){
+        try{
+            using(var file=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite)){
+                var frame=System.Windows.Media.Imaging.BitmapDecoder.Create(file,System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation,System.Windows.Media.Imaging.BitmapCacheOption.None).Frames[0];
+                return TooSmall(new Size(frame.PixelWidth,frame.PixelHeight),Screens());
+            }
+        }catch(Exception){return null;}
     }
     // Messages float over the gallery and leave by themselves, unless something needs attention.
     void Say(string text,bool stay){
@@ -164,7 +201,69 @@ partial class Picker : Library {
         var path=new System.Windows.Shapes.Path{Data=(Geometry)win.FindResource(name),Style=(Style)win.FindResource("Icon")};
         return new Viewbox{Width=size,Height=size,Child=path};
     }
+    bool editing;
+    ContextMenu open;
+    ContextMenu Menu(Photo p){
+        var menu=new ContextMenu{Style=(Style)win.FindResource("Menu"),FontFamily=win.FontFamily};
+        menu.Opened+=delegate{open=menu;};menu.Closed+=delegate{open=null;};
+        // Closing the menu gives focus back to the picture, so wait for that before starting.
+        Action<string,Action<Photo>> add=(text,work)=>{
+            var item=new MenuItem{Header=text,Style=(Style)win.FindResource("MenuRow")};
+            item.Click+=delegate{win.Dispatcher.BeginInvoke(new Action(()=>{var now=photos.FirstOrDefault(x=>x.Key==p.Key);if(now!=null)work(now);}),DispatcherPriority.Background);};
+            menu.Items.Add(item);
+        };
+        add("Rename",Edit);add("Delete",Delete);
+        return menu;
+    }
+    // The title turns into a text box. Enter or clicking away saves, Esc cancels.
+    void Edit(Photo p){
+        var card=gallery.Children.Cast<StackPanel>().FirstOrDefault(c=>(string)c.Tag==p.Key);
+        if(card==null||editing)return;
+        var line=(DockPanel)card.Children[1];
+        string shown=p.Title.Replace(" - ",", ");
+        var box=new TextBox{Text=shown,MaxLength=145,Style=(Style)win.FindResource("Name")};
+        System.Windows.Automation.AutomationProperties.SetName(box,"New name for "+shown);
+        line.Children.RemoveAt(line.Children.Count-1);line.Children.Add(box);
+        editing=true;
+        Action<bool,bool> finish=(save,leaving)=>{
+            if(!editing)return;
+            string title=CleanName(box.Text),problem=null;
+            if(save && title!=shown){
+                problem=BadName(title);
+                if(problem!=null && !leaving){Say(problem,false);return;}
+                if(problem==null) problem=Move(p,title);
+            }
+            editing=false;Draw();
+            if(problem!=null)Say(problem,false);
+            Scan();
+        };
+        box.PreviewKeyDown+=(s,e)=>{
+            if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;finish(true,false);}
+            else if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;finish(false,false);}
+        };
+        box.LostKeyboardFocus+=(s,e)=>{if(!(e.NewFocus is ContextMenu))finish(true,true);};
+        box.Focus();box.SelectAll();box.BringIntoView();
+    }
+    string Move(Photo p,string title){
+        bool on=String.Equals(p.Path,Current(),StringComparison.OrdinalIgnoreCase);
+        try{p.Path=Retitle(p.Path,title);p.Title=Title(p.Path);}
+        catch(Exception){return "Could not rename it. The file may be busy, so try again in a moment.";}
+        // Windows remembers the background by its path, so point it at the new one.
+        if(on && !SystemParametersInfo(20,0,new System.Text.StringBuilder(p.Path),3)) return "Renamed. Click the picture to use it as your background again.";
+        return null;
+    }
+    void Delete(Photo p){
+        if(p.Key==active||String.Equals(p.Path,Current(),StringComparison.OrdinalIgnoreCase)){Say("This is your background right now. Use another picture first, then delete this one.",false);return;}
+        bool no=false;
+        try{no=Discard(p.Path,new WindowInteropHelper(win).Handle);}catch(Exception){}
+        if(File.Exists(p.Path)){if(!no)Say("Could not delete it. The file may be busy, so try again in a moment.",false);return;}
+        photos=photos.Where(x=>x.Key!=p.Key).ToList();Draw();
+        Say("Deleted "+p.Title.Replace(" - ",", ")+".",false);
+        Scan();
+    }
     void Draw(){
+        // A finished scan must not wipe a name that is being typed. The edit draws again when it ends.
+        if(editing)return;
         gallery.Children.Clear();
         var names=new[]{"ALL","LIGHT","DARK"};
         for(int i=0;i<3;i++){
@@ -179,7 +278,7 @@ partial class Picker : Library {
         }
         foreach(var p in Visible()){
             string title=p.Title.Replace(" - ",", ");
-            var card=new StackPanel{Margin=new Thickness(0,0,Gap,18)};
+            var card=new StackPanel{Tag=p.Key,ContextMenu=Menu(p),Background=Brushes.Transparent,Margin=new Thickness(0,0,Gap,18)};
             bool on=active==p.Key;
             var picture=new Border{CornerRadius=new CornerRadius(on?6:8),Background=new ImageBrush(p.Preview){Stretch=Stretch.UniformToFill}};
             // The dark gap keeps the ring visible on pictures of the same colour.
@@ -202,7 +301,7 @@ partial class Picker : Library {
         if(photos.Count==0) Say("No pictures yet. Use + to add some.",true);
         else if(gallery.Children.Count==0) Say("No "+(filter==1?"light":"dark")+" pictures yet.",true);
         else if(library.Errors>0) Say(library.Errors+(library.Errors==1?" picture":" pictures")+" could not be read.",false);
-        else Say("",false);
+        else if(!hide.IsEnabled) Say("",false);
     }
     static EventWaitHandle signal,syncSignal;
     [STAThread] static void Main(string[] args){
