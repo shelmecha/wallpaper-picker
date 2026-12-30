@@ -20,6 +20,10 @@ Upload `BrowserExtension.zip` from the latest release, then copy these into the 
 
 **Store icon:** `extension/icon128.png`. **Screenshots:** `store/screenshot-1.png`, `store/screenshot-2.png`
 
+**Small promo tile:** `store/promo-small.png`. **Marquee promo tile:** `store/promo-marquee.png`
+
+**Mature content:** No
+
 **Homepage URL:** https://github.com/shelmecha/wallpaper-picker
 **Support URL:** https://github.com/shelmecha/wallpaper-picker/issues
 
@@ -34,6 +38,10 @@ Upload `BrowserExtension.zip` from the latest release, then copy these into the 
 **Data usage:** Tick no data types, then certify the three statements.
 
 **Privacy policy URL:** https://github.com/shelmecha/wallpaper-picker/blob/main/PRIVACY.md
+
+## Distribution tab
+
+Free, public, all regions.
 
 ## Notes for the reviewer
 
