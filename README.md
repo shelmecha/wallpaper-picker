@@ -36,6 +36,7 @@ Wallpaper Picker is a small Windows 11 app for people who download from [Wallhav
 - Names them from their Wallhaven tags: `wallhaven-abc123.png` becomes `Night sky - Mountains [wh-abc123].png`.
 - Labels each one Light or Dark. Click the sun or moon under a picture to correct it.
 - Moves the original to the Recycle Bin, once the library copy is confirmed identical. Originals on network or removable drives stay, because those have no Recycle Bin.
+- Lets you rename or delete a wallpaper with a right-click, and sizes it for each screen without stretching.
 - Adds optional desktop right-click entries to change wallpaper or sync new downloads.
 
 It leaves other pictures in Downloads alone. Nothing runs in the background or at sign-in.
@@ -88,7 +89,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -Library "D:\Wallpapers" -D
 
 Recommended if you browse Wallhaven in Chrome, Edge or Brave. A small extension adds a **Save to Wallpaper Picker** button to each wallpaper page, and a corner button when you point at a picture in the lists. The picture goes straight into your library and never lands in Downloads.
 
-Install the app first, then add the extension:
+The extension is not in the Chrome Web Store yet, so for now you add it by hand. Install the app first, then:
 
 1. Download [**BrowserExtension.zip**](https://github.com/shelmecha/wallpaper-picker/releases/latest/download/BrowserExtension.zip) and extract it to a folder you will keep. The browser runs it from there.
 2. Open `chrome://extensions` and turn on **Developer mode**.
