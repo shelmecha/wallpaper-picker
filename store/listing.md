@@ -16,6 +16,8 @@ To update the extension, raise `version` in `extension/manifest.json`, upload th
 >
 > You need the free, open-source Wallpaper Picker app for Windows 11. Get it first: https://github.com/shelmecha/wallpaper-picker
 >
+> Made by Shelvi Alferez. Open for collaborations: https://github.com/shelmecha and https://shelvialferez.com
+>
 > The extension collects no data. It is an unofficial project and is not affiliated with Wallhaven.
 
 **Category:** Tools. **Language:** English

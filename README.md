@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>Download wallpapers. It names them, sorts them and puts them one click away.</b><br>
-  made by <a href="https://github.com/shelmecha">shelmecha</a>
+  made by <a href="https://github.com/shelmecha">shelmecha</a> · open for collaborations: <a href="https://shelvialferez.com">shelvialferez.com</a>
 </p>
 
 <p align="center">
