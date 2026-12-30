@@ -1,6 +1,8 @@
 # Chrome Web Store listing
 
-Upload `BrowserExtension.zip` from the latest release, then copy these into the form.
+Live at https://chromewebstore.google.com/detail/wallpaper-picker-for-wall/neonmjkipmoahnibhajbmjfljkmnmfhf
+
+To update the extension, raise `version` in `extension/manifest.json`, upload the new `BrowserExtension.zip`, and keep these answers current.
 
 **Name** (comes from the ZIP): Wallpaper Picker for Wallhaven
 

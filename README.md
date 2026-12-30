@@ -89,12 +89,20 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -Library "D:\Wallpapers" -D
 
 Recommended if you browse Wallhaven in Chrome, Edge or Brave. A small extension adds a **Save to Wallpaper Picker** button to each wallpaper page, and a corner button when you point at a picture in the lists. The picture goes straight into your library and never lands in Downloads.
 
-The extension is not in the Chrome Web Store yet, so for now you add it by hand. Install the app first, then:
+1. [Install the app](#install) first.
+2. Add [**Wallpaper Picker for Wallhaven**](https://chromewebstore.google.com/detail/wallpaper-picker-for-wall/neonmjkipmoahnibhajbmjfljkmnmfhf) from the Chrome Web Store.
+3. Refresh any open Wallhaven pages. On your first save, tick **Always allow** and open Wallpaper Picker.
+
+If you added the extension by hand before, remove that copy from `chrome://extensions` so you don't have it twice.
+
+<details>
+<summary>Add it by hand instead</summary>
 
 1. Download [**BrowserExtension.zip**](https://github.com/shelmecha/wallpaper-picker/releases/latest/download/BrowserExtension.zip) and extract it to a folder you will keep. The browser runs it from there.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Choose **Load unpacked** and select the extracted folder.
-4. Refresh any open Wallhaven pages. On your first save, tick **Always allow** and open Wallpaper Picker.
+
+</details>
 
 Pictures that need a Wallhaven login cannot be saved this way. Download those as usual, and the app will pick them up from Downloads.
 
