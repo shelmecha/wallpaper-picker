@@ -17,6 +17,8 @@ The app contacts only Wallhaven:
 - It sends a wallpaper's public ID to look up its tags for a name.
 - It downloads the picture when you use the extension's save button.
 
+Improving a picture for your screen happens on your computer. The picture is not uploaded.
+
 As with any website, Wallhaven can see your IP address when this happens. [Wallhaven's privacy policy](https://wallhaven.cc/privacy-policy) applies to that.
 
 Your pictures, their names and your settings stay on your computer, or in the library folder you choose.

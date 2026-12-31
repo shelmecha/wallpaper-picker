@@ -36,6 +36,7 @@ Wallpaper Picker is a small Windows 11 app for people who download from [Wallhav
 - Names them from their Wallhaven tags: `wallhaven-abc123.png` becomes `Night sky - Mountains [wh-abc123].png`.
 - Labels each one Light or Dark. Click the sun or moon under a picture to correct it.
 - Moves the original to the Recycle Bin, once the library copy is confirmed identical. Originals on network or removable drives stay, because those have no Recycle Bin.
+- Improves a wallpaper that is too small for your screen, with AI that runs on your own computer.
 - Lets you rename or delete a wallpaper with a right-click, and sizes it for each screen without stretching.
 - Adds optional desktop right-click entries to change wallpaper or sync new downloads.
 
@@ -58,7 +59,7 @@ It installs for your account only and does not need administrator rights. Run ei
 <details>
 <summary>Build it yourself</summary>
 
-There is nothing else to download: the build uses the compiler that comes with Windows. Clone this repository, open a terminal in the folder and run:
+The build uses the compiler that comes with Windows. The first one also downloads [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (45 MB), which improves pictures. Clone this repository, open a terminal in the folder and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
@@ -112,7 +113,11 @@ Pictures that need a Wallhaven login cannot be saved this way. Download those as
 
 - **Click a picture** to set it as your background.
 - **Any screen size** works. The picture is sized for each screen without being stretched. The app tells you when a picture is small for your biggest screen.
-- **Right-click a picture** to rename or delete it.
+- **Right-click a picture** to improve, rename or delete it.
+- **Improve for my screen** makes a larger copy of a small picture. Compare **Before**, **AI** and **Sharp pixels**, then choose **Save and use**. The original stays in your library.
+  - **AI** redraws it with cleaner lines. Best for drawings and paintings. It needs a graphics card that supports Vulkan, and usually takes a few seconds to a minute.
+  - **Sharp pixels** enlarges it without smoothing. Best for pixel art, and works on any computer.
+  - Both keep the picture's shape, so a wide screen still trims the top and bottom of a tall picture.
 - **Shuffle** picks another from the current filter.
 - **+** (Add images) brings in pictures from anywhere. The originals stay where they are, except Wallhaven pictures in Downloads, which are cleared as usual.
 - **Sync new wallpaper downloads** checks Downloads without opening the app, shows a short message, then exits.
@@ -123,7 +128,7 @@ If Wallhaven cannot be reached, a picture gets a temporary name such as "Dark wa
 
 ## Privacy
 
-The app has no account, telemetry or ads. It only contacts Wallhaven: with the public ID of a wallpaper to look up tags for its name, and to download a picture when you use the browser button.
+The app has no account, telemetry or ads. It only contacts Wallhaven: with the public ID of a wallpaper to look up tags for its name, and to download a picture when you use the browser button. Improving a picture happens on your computer, and nothing is uploaded.
 
 The browser extension runs only on wallhaven.cc, asks for no extra permissions, and collects and sends nothing. The full [privacy policy](PRIVACY.md) is short.
 
@@ -159,6 +164,6 @@ The pictures on this page belong to their artists and are shown only to demonstr
 
 ## License
 
-[MIT](LICENSE). The license covers this code, not the wallpapers you download, which belong to their artists. The app includes [Geist](https://github.com/vercel/geist-font) fonts and [Lucide](https://lucide.dev) icons under [their own licenses](THIRD-PARTY.txt).
+[MIT](LICENSE). The license covers this code, not the wallpapers you download, which belong to their artists. The app includes [Geist](https://github.com/vercel/geist-font) fonts, [Lucide](https://lucide.dev) icons and [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) under [their own licenses](THIRD-PARTY.txt).
 
 This is an unofficial project and is not affiliated with Wallhaven.

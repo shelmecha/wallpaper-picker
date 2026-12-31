@@ -181,6 +181,21 @@ class Library {
         File.Move(file,target);
         return target;
     }
+    // Adds a new version of a picture beside the original, which is never touched.
+    public static Photo SaveCopy(Photo from,string what,Action<string> write) {
+        return Alone(()=>{
+            string tag=Regex.Match(Path.GetFileName(from.Path),@" \[wh-[^\]]+\]").Value,title=Title(from.Path)+" ("+what+")"+tag;
+            string staging=Path.Combine(Root,Guid.NewGuid()+".partial"),key;
+            try {
+                write(staging);
+                using(var made=File.OpenRead(staging)) key=Hash(made);
+                string target=Free(title,".png"); File.Move(staging,target);
+                // A Light or Dark choice made by hand carries over.
+                if(Read(from.Key)!="") Save(key,Read(from.Key));
+                return new Photo{Key=key,Path=target,Title=Title(target),Tone=from.Tone,Preview=from.Preview};
+            } finally {if(File.Exists(staging)) File.Delete(staging);}
+        });
+    }
     public static string Hash(Stream stream) {
         using(var sha=SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","");
     }

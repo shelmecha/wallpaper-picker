@@ -14,7 +14,7 @@
     <Border x:Name="bg" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Border>
-    <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="#222429"/><Setter Property="Foreground" Value="#F3F3F5"/></Trigger></ControlTemplate.Triggers>
+    <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="#222429"/><Setter Property="Foreground" Value="#F3F3F5"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".6"/></Trigger></ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="Main" TargetType="Button">
@@ -23,7 +23,7 @@
    <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
     <Border x:Name="bg" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="Center"/></Border>
-    <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="#DAD3FF"/></Trigger></ControlTemplate.Triggers>
+    <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="#DAD3FF"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".4"/></Trigger></ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="Caption" TargetType="Button">
@@ -82,17 +82,25 @@
   <Grid DockPanel.Dock="Top" Margin="0,0,14,12">
    <Image Name="Mark" Width="26" Height="26" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"/>
    <StackPanel Name="Filters" Margin="38,0,0,0" WindowChrome.IsHitTestVisibleInChrome="True" Orientation="Horizontal" HorizontalAlignment="Left"><Button/><Button Margin="4,0,0,0"/><Button Margin="4,0,0,0"/></StackPanel>
+   <StackPanel Name="Looks" Visibility="Collapsed" Margin="38,0,0,0" WindowChrome.IsHitTestVisibleInChrome="True" Orientation="Horizontal" HorizontalAlignment="Left"><Button ToolTip="The picture as it is now"/><Button Margin="4,0,0,0" ToolTip="Redrawn with cleaner lines. Best for drawings and paintings"/><Button Margin="4,0,0,0" ToolTip="Larger with crisp squares. Best for pixel art"/></StackPanel>
    <StackPanel WindowChrome.IsHitTestVisibleInChrome="True" Orientation="Horizontal" HorizontalAlignment="Right">
+    <StackPanel Name="Choice" Visibility="Collapsed" Orientation="Horizontal">
+     <Button Name="Leave" Content="Cancel" Margin="0,0,8,0"/>
+     <Button Name="Keep" Style="{StaticResource Main}" Content="Save and use" ToolTip="Save as a new picture and set it as your background"/>
+    </StackPanel>
+    <StackPanel Name="Tools" Orientation="Horizontal">
     <Button Name="Folder" Width="36" Padding="0" ToolTip="Open folder" AutomationProperties.Name="Open folder"><Viewbox Width="18"><Path Style="{StaticResource Icon}" Data="M20,20 A2,2 0 0 0 22,18 V8 A2,2 0 0 0 20,6 H12.1 A2,2 0 0 1 10.41,5.1 L9.6,3.9 A2,2 0 0 0 7.93,3 H4 A2,2 0 0 0 2,5 V18 A2,2 0 0 0 4,20 Z"/></Viewbox></Button>
     <Button Name="Add" Width="36" Padding="0" Margin="4,0,12,0" ToolTip="Add images" AutomationProperties.Name="Add images"><Viewbox Width="18"><Path Style="{StaticResource Icon}" Data="M5,12 H19 M12,5 V19"/></Viewbox></Button>
     <Button Name="Shuffle" Style="{StaticResource Main}" ToolTip="Use another picture from this view" AutomationProperties.Name="Shuffle"><StackPanel Orientation="Horizontal"><Viewbox Width="16" Margin="0,0,8,0"><Path Style="{StaticResource Icon}" Data="M18,14 L22,18 L18,22 M18,2 L22,6 L18,10 M2,18 H3.97 A4,4 0 0 0 7.27,16.3 L12.73,7.7 A4,4 0 0 1 16.03,6 H22 M2,6 H3.97 A4,4 0 0 1 7.57,8.2 M22,18 H15.96 A4,4 0 0 1 12.66,16.2 L12.3,15.75"/></Viewbox><TextBlock Text="Shuffle" VerticalAlignment="Center"/></StackPanel></Button>
+    </StackPanel>
     <Button Name="Small" Style="{StaticResource Caption}" Margin="14,0,0,0" ToolTip="Minimize" AutomationProperties.Name="Minimize"><Viewbox Width="15"><Path Style="{StaticResource Icon}" Data="M5,12 H19"/></Viewbox></Button>
     <Button Name="Big" Style="{StaticResource Caption}" AutomationProperties.Name="Maximize"><Viewbox Width="15"><Path Name="BigIcon" Style="{StaticResource Icon}"/></Viewbox></Button>
     <Button Name="Shut" Style="{StaticResource Caption}" Tag="close" ToolTip="Close" AutomationProperties.Name="Close"><Viewbox Width="15"><Path Style="{StaticResource Icon}" Data="M18,6 L6,18 M6,6 L18,18"/></Viewbox></Button>
    </StackPanel>
   </Grid>
   <Grid>
-   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><WrapPanel Name="Gallery" Margin="0,0,0,8"/></ScrollViewer>
+   <ScrollViewer Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><WrapPanel Name="Gallery" Margin="0,0,0,8"/></ScrollViewer>
+   <Border Name="View" Visibility="Collapsed" Margin="0,0,24,24" CornerRadius="8" Cursor="SizeAll" Focusable="True" FocusVisualStyle="{StaticResource Focus}" AutomationProperties.Name="Preview. Use the arrow keys to look around"/>
    <Border Name="Note" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,24,20" Background="#F0222429" CornerRadius="8" Padding="14,9">
     <TextBlock Name="Status" TextWrapping="Wrap" Text="Checking Downloads…"/>
    </Border>

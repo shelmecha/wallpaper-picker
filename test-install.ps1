@@ -8,6 +8,7 @@ $menu='HKCU:\Software\Classes\DesktopBackground\Shell'
 $entry='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Wallpaper Picker'
 .\install.ps1
 Confirm-That (Test-Path "$app\WallpaperPicker.exe") 'app installed'
+Confirm-That ((Test-Path "$app\ai\realesrgan-ncnn-vulkan.exe") -and (Test-Path "$app\ai\models\realesrgan-x4plus-anime.bin")) 'improving works without a download'
 Confirm-That (!(Test-Path "$menu\Display")) 'right-click menu untouched by default'
 .\install.ps1 -Library "C:\walls" -DesktopMenu
 Confirm-That (Test-Path "$menu\.SpotlightNextImage\command") 'right-click entries added on request'

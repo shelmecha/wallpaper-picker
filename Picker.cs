@@ -50,8 +50,9 @@ partial class Picker : Library {
             if(d.ShowDialog(win)==true){pending.AddRange(d.FileNames);filter=0;Scan();}
         };
         Find<Button>("Shuffle").Click+=delegate{Shuffle();};
+        LookSetup();
         gallery.SizeChanged+=(s,e)=>{if(e.WidthChanged) Resize();};
-        win.PreviewKeyDown+=(s,e)=>{if(e.Key!=System.Windows.Input.Key.Escape||editing)return;if(open!=null)open.IsOpen=false;else win.Close();};
+        win.PreviewKeyDown+=(s,e)=>{if(e.Key!=System.Windows.Input.Key.Escape||editing)return;if(open!=null)open.IsOpen=false;else if(look!=null)CloseLook();else win.Close();};
         using(var icon=typeof(Picker).Assembly.GetManifestResourceStream("picker.ico"))
             Find<Image>("Mark").Source=System.Windows.Media.Imaging.BitmapDecoder.Create(icon,System.Windows.Media.Imaging.BitmapCreateOptions.None,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames.First(x=>x.PixelWidth==64);
         big=Find<Button>("Big");
@@ -171,7 +172,7 @@ partial class Picker : Library {
     // Says so when a picture has to be enlarged enough to look soft.
     public static string TooSmall(Size picture,IEnumerable<Size> screens){
         var worst=screens.Where(s=>Math.Max(s.Width/picture.Width,s.Height/picture.Height)>1.25).OrderByDescending(s=>s.Width*s.Height).ToList();
-        return worst.Count==0?null:"This picture is small for your "+worst[0].Width+" × "+worst[0].Height+" screen, so it may look soft there.";
+        return worst.Count==0?null:"This picture is small for your "+worst[0].Width+" × "+worst[0].Height+" screen, so it may look soft there. Right-click it to improve it.";
     }
     static string Soft(string path){
         try{
@@ -212,7 +213,7 @@ partial class Picker : Library {
             item.Click+=delegate{win.Dispatcher.BeginInvoke(new Action(()=>{var now=photos.FirstOrDefault(x=>x.Key==p.Key);if(now!=null)work(now);}),DispatcherPriority.Background);};
             menu.Items.Add(item);
         };
-        add("Rename",Edit);add("Delete",Delete);
+        add("Improve for my screen",OpenLook);add("Rename",Edit);add("Delete",Delete);
         return menu;
     }
     // The title turns into a text box. Enter or clicking away saves, Esc cancels.
@@ -261,6 +262,15 @@ partial class Picker : Library {
         Say("Deleted "+p.Title.Replace(" - ",", ")+".",false);
         Scan();
     }
+    // A toolbar choice: its name, a quieter number, and a filled background on the one showing.
+    void Label(Button button,string name,string extra,bool on){
+        var label=new TextBlock{FontFamily=mono,FontSize=12,FontWeight=FontWeights.Medium};
+        label.Inlines.Add(name);
+        if(extra!="")label.Inlines.Add(new System.Windows.Documents.Run("  "+extra){Foreground=Color(on?"#9A9CA6":"#7F818C")});
+        button.Content=label;
+        if(on){button.Background=Color("#222429");button.Foreground=Color("#F3F3F5");}
+        else{button.ClearValue(Control.BackgroundProperty);button.ClearValue(Control.ForegroundProperty);}
+    }
     void Draw(){
         // A finished scan must not wipe a name that is being typed. The edit draws again when it ends.
         if(editing)return;
@@ -268,13 +278,8 @@ partial class Picker : Library {
         var names=new[]{"ALL","LIGHT","DARK"};
         for(int i=0;i<3;i++){
             int count=i==0?photos.Count:photos.Count(p=>p.Tone==(i==1?"Light":"Dark"));
-            var label=new TextBlock{FontFamily=mono,FontSize=12,FontWeight=FontWeights.Medium};
-            label.Inlines.Add(names[i]);
-            label.Inlines.Add(new System.Windows.Documents.Run("  "+count){Foreground=Color(i==filter?"#9A9CA6":"#7F818C")});
-            filters[i].Content=label;
+            Label(filters[i],names[i],count.ToString(),i==filter);
             System.Windows.Automation.AutomationProperties.SetName(filters[i],names[i].Substring(0,1)+names[i].Substring(1).ToLowerInvariant()+", "+count+(i==filter?", showing":""));
-            if(i==filter){filters[i].Background=Color("#222429");filters[i].Foreground=Color("#F3F3F5");}
-            else{filters[i].ClearValue(Control.BackgroundProperty);filters[i].ClearValue(Control.ForegroundProperty);}
         }
         foreach(var p in Visible()){
             string title=p.Title.Replace(" - ",", ");
@@ -298,6 +303,7 @@ partial class Picker : Library {
             card.Children.Add(line);gallery.Children.Add(card);
         }
         Resize();
+        if(look!=null)return;
         if(photos.Count==0) Say("No pictures yet. Use + to add some.",true);
         else if(gallery.Children.Count==0) Say("No "+(filter==1?"light":"dark")+" pictures yet.",true);
         else if(library.Errors>0) Say(library.Errors+(library.Errors==1?" picture":" pictures")+" could not be read.",false);

@@ -8,7 +8,7 @@ $ErrorActionPreference='Stop'
 $bin=Join-Path $PSScriptRoot 'bin\WallpaperPicker.exe'
 $app=Join-Path $env:LOCALAPPDATA 'Programs\Wallpaper Picker'
 $exe=Join-Path $app 'WallpaperPicker.exe'
-if(!(Test-Path -LiteralPath $bin)){throw 'Run build.ps1 first.'}
+if(!(Test-Path -LiteralPath $bin) -or !(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'bin\ai'))){throw 'Run build.ps1 first.'}
 
 # Check everything before changing anything.
 if($Library){
@@ -39,9 +39,10 @@ foreach($file in $start,$desktop){
 }
 
 Get-Process WallpaperPicker -ErrorAction SilentlyContinue | Where-Object Path -in $exe,$bin | Stop-Process -Force
+Get-Process realesrgan-ncnn-vulkan -ErrorAction SilentlyContinue | Where-Object Path -like "$app\*" | Stop-Process -Force
 New-Item $app -ItemType Directory -Force | Out-Null
 for($try=1;;$try++){
-    try{Copy-Item -LiteralPath $bin,(Join-Path $PSScriptRoot 'picker.ico'),(Join-Path $PSScriptRoot 'uninstall.ps1') -Destination $app -Force;break}
+    try{Copy-Item -LiteralPath $bin,(Join-Path $PSScriptRoot 'picker.ico'),(Join-Path $PSScriptRoot 'uninstall.ps1'),(Join-Path $PSScriptRoot 'bin\ai') -Destination $app -Recurse -Force;break}
     catch{if($try -ge 10){throw};Start-Sleep -Milliseconds 500}
 }
 

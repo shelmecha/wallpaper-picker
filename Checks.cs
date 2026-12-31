@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 partial class Picker {
     public void Render(List<Photo> items,string currentKey){
         photos=items;active=currentKey;
@@ -16,6 +17,29 @@ partial class Picker {
         using(var f=File.Create("bin/gallery.png"))encoder.Save(f);
         filter=1;Draw();
         if(gallery.Children.Count!=items.Count(p=>p.Tone=="Light"))throw new Exception("filter");
+    }
+    // Draws the before and after view while the AI works, when it is done, and when it is not available.
+    public void RenderLook(Photo p){
+        var panel=(System.Windows.Controls.DockPanel)win.Content;panel.Background=win.Background;
+        int n=0;
+        foreach(int wide in new[]{660,1068}) foreach(string state in new[]{"working","done","none"}){
+            var one=new Look{Photo=p,Target=new Size(3440,1935),Done=40};
+            one.Ready["BEFORE"]=p.Preview;one.Ready["SHARP PIXELS"]=p.Preview;
+            if(state=="done"){one.Ready["AI"]=p.Preview;one.Shown="AI";}
+            if(state=="none"){one.NoAi=true;one.Shown="SHARP PIXELS";}
+            ShowLook(one);
+            panel.Measure(new Size(wide,716));panel.Arrange(new Rect(0,0,wide,716));panel.UpdateLayout();
+            if(keep.IsEnabled!=(state!="working")||choices[1].IsEnabled!=(state=="done"))throw new Exception("look buttons");
+            var left=Find<FrameworkElement>("Looks");var right=Find<FrameworkElement>("Choice");
+            double gap=right.TranslatePoint(new Point(),panel).X-left.TranslatePoint(new Point(left.ActualWidth,0),panel).X;
+            if(gap<8)throw new Exception("toolbar overlaps at "+wide+": "+gap);
+            Pan(99999,99999);if(look.Middle.X>1||look.Middle.Y>1)throw new Exception("panned off the picture");
+            var img=new RenderTargetBitmap(wide,716,96,96,System.Windows.Media.PixelFormats.Pbgra32);img.Render(panel);
+            var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(img));
+            using(var f=File.Create("bin/look"+(++n)+".png"))encoder.Save(f);
+            CloseLook();
+            if(!one.Stopped||view.Visibility==Visibility.Visible||Find<FrameworkElement>("Scroll").Visibility!=Visibility.Visible)throw new Exception("look closes");
+        }
     }
     public static void RenderPopup(){
         int n=0;
@@ -129,6 +153,8 @@ class Checks : Library {
             Check(type.TryGetGlyphTypeface(out glyphs) && glyphs.FamilyNames.Values.Any(n=>n.StartsWith(face)) && glyphs.Weight==FontWeights.Medium,face+" is built in");
         }
         new Picker().Render(items,lib.CurrentKey);
+        new Picker().RenderLook(items[0]);
+        Console.WriteLine("PASS before and after view");
         Check(lib.Added==0 && new Library().Added==0,"nothing counted as new on a repeat scan");
         File.WriteAllBytes(Path.Combine(Downloads,"wallhaven-fed321.png"),new byte[0]);
         testImage=BitmapSource.Create(2,1,96,96,System.Windows.Media.PixelFormats.Bgr32,null,new byte[]{0,0,90,0,0,0,80,0},8);
@@ -141,6 +167,23 @@ class Checks : Library {
         Check(Picker.Shaped("10","0") && Picker.Shaped("6","0") && Picker.Shaped("22","0") && !Picker.Shaped("2","0") && !Picker.Shaped("0","0") && !Picker.Shaped("0","1"),"only stretched, centered and tiled backgrounds are changed to Fill");
         var both=new[]{new Size(1920,1080),new Size(3440,1440)};
         Check(Picker.TooSmall(new Size(1920,1080),both).Contains("3440 × 1440") && Picker.TooSmall(new Size(3440,1440),both)==null && Picker.TooSmall(new Size(3000,2000),both)==null && Picker.TooSmall(new Size(1920,1080),both.Take(1))==null,"small pictures are pointed out for the right screen");
+        Check(Improve.Target(new Size(1920,1080),both)==new Size(3440,1935) && Improve.Target(new Size(1080,1920),both.Take(1))==new Size(1920,3414),"improved size covers every screen in the same shape");
+        Check(Improve.Target(new Size(320,200),both)==new Size(1280,800) && Improve.Target(new Size(5000,3000),both)==new Size(5000,3000),"enlarging stops at 4 times, and never shrinks");
+        var dots=BitmapSource.Create(2,2,96,96,System.Windows.Media.PixelFormats.Bgr24,null,new byte[]{0,0,0,200,200,200,100,100,100,40,40,40},6);
+        Func<BitmapSource,string> reds=image=>{var all=new byte[image.PixelWidth*image.PixelHeight*3];image.CopyPixels(all,image.PixelWidth*3,0);return String.Join(" ",all.Where((b,i)=>i%3==0));};
+        Check(reds(Improve.Sharp(dots,4,4))=="0 0 200 200 0 0 200 200 100 100 40 40 100 100 40 40","sharp pixels stay square");
+        Check(reds(Improve.Sharp(dots,3,2))=="0 100 200 100 70 40","an uneven size blends only the pixel in between");
+        var black=BitmapSource.Create(2,2,96,96,System.Windows.Media.PixelFormats.Bgr24,null,new byte[12],6);
+        Check(Improve.Alike(dots,dots) && !Improve.Alike(dots,black),"a black result from the AI is noticed");
+        Improve.Engine=Path.GetFullPath("bin/absent.exe");
+        Check(Improve.Ai(dots,4,4,n=>{},()=>false)==null,"a missing AI program is harmless");
+        string plain=items[0].Path; byte[] untouched=File.ReadAllBytes(plain); Save(items[0].Key,"Light");
+        var copy=SaveCopy(items[0],"sharp",f=>Improve.Write(dots,f)); var again=SaveCopy(items[0],"sharp",f=>Improve.Write(dots,f));
+        Check(File.Exists(copy.Path) && again.Path!=copy.Path && File.ReadAllBytes(plain).SequenceEqual(untouched),"improved copy is new, and the original stays as it was");
+        Check(Path.GetFileName(copy.Path).Contains(" (sharp)") && Regex.Match(copy.Path,@"\[wh-[^\]]+\]").Value==Regex.Match(plain,@"\[wh-[^\]]+\]").Value && Read(copy.Key)=="Light","improved copy keeps the ID and the Light or Dark choice");
+        File.Delete(copy.Path);File.Delete(again.Path);File.Delete(Setting(items[0].Key));File.Delete(Setting(copy.Key));
+        try{SaveCopy(items[0],"sharp",f=>{File.WriteAllText(f,"half");throw new IOException();});}catch(IOException){}
+        Check(Directory.GetFiles(Root,"*.partial").Length==0,"a failed save leaves nothing behind");
         Console.WriteLine("Screens: "+String.Join(", ",Picker.Screens()));
         Check(Requested("wallpaperpicker:save/YQQrwd")=="yqqrwd" && Requested("wallpaperpicker://save/yqqrwd/")=="yqqrwd","save link is understood");
         foreach(string bad in new[]{"wallpaperpicker:save/../../x","wallpaperpicker:save/yqqrwd1","wallpaperpicker:save/yqqrwd\" --sync","wallpaperpicker:open/yqqrwd","https://wallhaven.cc/w/yqqrwd"})Check(Requested(bad)==null,"odd link is refused: "+bad);

@@ -4,6 +4,7 @@ $ErrorActionPreference='Stop'
 $app=Join-Path $env:LOCALAPPDATA 'Programs\Wallpaper Picker'
 $exe=Join-Path $app 'WallpaperPicker.exe'
 Get-Process WallpaperPicker -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Stop-Process -Force
+Get-Process realesrgan-ncnn-vulkan -ErrorAction SilentlyContinue | Where-Object Path -like "$app\*" | Stop-Process -Force
 foreach($name in 'Display','.SpotlightNextImage'){
     $slot="HKCU:\Software\Classes\DesktopBackground\Shell\$name"
     if((Test-Path "$slot\command") -and (Get-Item "$slot\command").GetValue('') -in "`"$exe`"","`"$exe`" --sync"){Remove-Item $slot -Recurse}
